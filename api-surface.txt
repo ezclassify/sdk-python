@@ -912,6 +912,7 @@ module ezclassify_rest_client.models
     embedded_marking: Optional[List[Dict[str, Any]]] = Field(default=None, alias='embeddedMarking')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     guidance: Optional[str] = None
+    has_parts: StrictBool = Field(alias='hasParts')
     id: str
     marking: Optional[str] = None
     model_config = ConfigDict(populate_by_name=True)

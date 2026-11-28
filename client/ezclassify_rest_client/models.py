@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@45f708c964bd5fafd386cffcac735708384e1a1423b164b107a5e09fe3d0943e. DO NOT EDIT.
+# Code generated from vendored contracts@b93403bc6dd0f3093f1765b6229fbb2b3787fbbf859af79619c714405be63703. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -1579,6 +1579,10 @@ class SchemeSummary(_WireModel):
     """Ordered rule-driven color outcomes, when rule mode is used."""
     role_aware: Optional[StrictBool] = Field(default=None, alias='roleAware')
     """Whether the scheme uses role-aware processing. Omitted when unset."""
+    has_parts: StrictBool = Field(alias='hasParts')
+    """Whether the scheme declares parts. False: nothing is read as a part, no part is
+    required, and a request that names the part role is refused.
+    """
     vocabulary: Optional[Dict[str, Term]] = None
     """Scheme-authored display vocabulary."""
     reference_surface_label: ReferenceSurfaceLabel = Field(alias='referenceSurfaceLabel')
@@ -1587,13 +1591,13 @@ class SchemeSummary(_WireModel):
     populated.
     """
     context_formats: Optional[Dict[str, List[str]]] = Field(default=None, alias='contextFormats')
-    """Render format IDs grouped by role. For a scheme without `render.surfaces`, the lists
-    `role_detection` gives, which the scanner reads a marking's role from. For a scheme
-    with them, the scanner takes the role from the view a marking was read as, and these
-    lists are derived from the views for a caller that picks a format per role: each
-    role lists the forms of the views that state it, `format`, case formats and
-    `also_read_in` in that order, surfaces and views in declared order and each format
-    once.
+    """Render format IDs grouped by role. For a scheme without `render.surfaces`,
+    `whole.read_in` and `part.read_in`, which the scanner reads a marking's role from.
+    For a scheme with them, the scanner takes the role from the view a marking was read
+    as, and these lists are derived from the views for a caller that picks a format per
+    role: each role lists the forms of the views that state it, `format`, case formats
+    and `also_read_in` in that order, surfaces and views in declared order and each
+    format once.
     """
     embedded_marking: Optional[List[Dict[str, Any]]] = Field(default=None, alias='embeddedMarking')
     """Ways a marking may appear embedded in free text. Omitted when the scheme declares
@@ -1838,7 +1842,7 @@ class DocumentAuditReport(_WireModel):
     whole_covers_parts: Optional[CoverageReport] = Field(alias='wholeCoversParts')
     """Authored whole coverage of authored parts."""
     unmarked_spans: List[UnmarkedSpan] = Field(alias='unmarkedSpans')
-    """Authored ranges not governed by a marking."""
+    """Text no part marking governs. Empty under a scheme with no parts."""
     procedural_flags: List[str] = Field(alias='proceduralFlags')
     """Stable authored-procedure findings."""
     overall_verdict: Union[Literal['pass', 'inadequate-coverage', 'procedural-gap', 'mixed'], str] = Field(alias='overallVerdict')
@@ -3268,6 +3272,7 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
  'SchemeSummary': {'r': [('id', False),
                          ('version', False),
                          ('name', False),
+                         ('hasParts', False),
                          ('referenceSurfaceLabel', False)],
                    'p': {'colorRules': {'i': 'MarkingColorRule'},
                          'referenceSurfaceLabel': 'ReferenceSurfaceLabel',
