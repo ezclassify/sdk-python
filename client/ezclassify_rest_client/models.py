@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@a36fd675b3fabdbe6dcbf5775bfbc17bb0e1d5d3914a5a2768bdcb2a23f5d379. DO NOT EDIT.
+# Code generated from vendored contracts@ebf5046df8d5968d0ebb64cce3197c2badebf593c96913f100961dfec9595225. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -1638,10 +1638,10 @@ class SchemeSummary(_WireModel):
     default for a whole.
     """
     default_part_render_format: Optional[str] = Field(default=None, alias='defaultPartRenderFormat')
-    """Present only for a scheme that declares `render.surfaces`: the output address a part
-    marking is written in by default. It is the `surface/view` of the default scope's
-    surface's default for a part, from that surface's `default`, and does not depend on
-    `contextFormats`, which lists the formats each role is read in.
+    """Present only for a scheme that declares `render.surfaces` and has parts: the output
+    address a part marking is written in by default. It is the `surface/view` of the
+    default scope's surface's default for a part, from that surface's `default`, and
+    does not depend on `contextFormats`, which lists the formats each role is read in.
     """
     default_whole_render_format: Optional[str] = Field(default=None, alias='defaultWholeRenderFormat')
     """Present only for a scheme that declares `render.surfaces`: the output address a
