@@ -546,7 +546,7 @@ module ezclassify_rest_client.models
     limitations: List[AssessmentLimitation]
     marking_requirements: Dict[str, Any] = Field(alias='markingRequirements')
     model_config = ConfigDict(populate_by_name=True)
-    overall_verdict: Union[Literal['pass', 'inadequate-coverage', 'procedural-gap', 'mixed'], str] = Field(alias='overallVerdict')
+    overall_verdict: Union[Literal['pass', 'inadequate-coverage', 'procedural-gap', 'mixed', 'unmarked'], str] = Field(alias='overallVerdict')
     parts: List[AuditPart]
     procedural_flags: List[str] = Field(alias='proceduralFlags')
     unmarked_spans: List[UnmarkedSpan] = Field(alias='unmarkedSpans')

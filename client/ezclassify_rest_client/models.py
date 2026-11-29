@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@ebf5046df8d5968d0ebb64cce3197c2badebf593c96913f100961dfec9595225. DO NOT EDIT.
+# Code generated from vendored contracts@a248500c0f9a72b60206176a4493df3d99652237f9b0fbba14151e7cc6e2391c. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -1849,7 +1849,7 @@ class DocumentAuditReport(_WireModel):
     """Text no part marking governs. Empty under a scheme with no parts."""
     procedural_flags: List[str] = Field(alias='proceduralFlags')
     """Stable authored-procedure findings."""
-    overall_verdict: Union[Literal['pass', 'inadequate-coverage', 'procedural-gap', 'mixed'], str] = Field(alias='overallVerdict')
+    overall_verdict: Union[Literal['pass', 'inadequate-coverage', 'procedural-gap', 'mixed', 'unmarked'], str] = Field(alias='overallVerdict')
     """Verdict derived only from authored structural dimensions."""
     vocabulary: Optional[Dict[str, Term]]
     """Scheme-provided display vocabulary."""
