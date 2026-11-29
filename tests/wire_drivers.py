@@ -168,6 +168,7 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
             input_format=_optional_text(body, "inputFormat"),
             output_format=_optional_text(body, "outputFormat"),
             surface=_optional_text(body, "surface"),
+            context=_context(body),
         )
     if op == "scheme/suggest":
         include_gated = body.get("includeGated")

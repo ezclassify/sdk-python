@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@b93403bc6dd0f3093f1765b6229fbb2b3787fbbf859af79619c714405be63703. DO NOT EDIT.
+# Code generated from vendored contracts@a36fd675b3fabdbe6dcbf5775bfbc17bb0e1d5d3914a5a2768bdcb2a23f5d379. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -1578,13 +1578,17 @@ class SchemeSummary(_WireModel):
     color_rules: Optional[List[MarkingColorRule]] = Field(default=None, alias='colorRules')
     """Ordered rule-driven color outcomes, when rule mode is used."""
     role_aware: Optional[StrictBool] = Field(default=None, alias='roleAware')
-    """Whether the scheme uses role-aware processing. Omitted when unset."""
+    """Whether a part is read with its whole (`part.read_with_whole`). Omitted or false for
+    a scheme without parts.
+    """
     has_parts: StrictBool = Field(alias='hasParts')
     """Whether the scheme declares parts. False: nothing is read as a part, no part is
     required, and a request that names the part role is refused.
     """
     vocabulary: Optional[Dict[str, Term]] = None
-    """Scheme-authored display vocabulary."""
+    """Display vocabulary: the scheme's `vocabulary` terms, followed by `whole` and `part`
+    from `whole.called` and `part.called` when stated.
+    """
     reference_surface_label: ReferenceSurfaceLabel = Field(alias='referenceSurfaceLabel')
     """Display label for this scheme's own reference component, the Handbook: the scheme's
     override or the generic "Handbook" / "Handbooks" when it declares none. Always
