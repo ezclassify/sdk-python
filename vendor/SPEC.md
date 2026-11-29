@@ -36,10 +36,10 @@ conformance tests against it.
 | `openapiVersion`          | `1.0.0-dev.30`          |
 | `abiVersion`              | `v1`              |
 | `replayerContractVersion` | `1` |
-| `contracts@`              | `c70d336b6cb4dbde4239742be58243982a34e096`      |
-| `specSourceUrl`           | https://github.com/ezclassify/contracts/tree/c70d336b6cb4dbde4239742be58243982a34e096/libs/openapi/openapi.yaml             |
+| `contracts@`              | `5057ce3ac51104dbe458a9e0ae1b17d192d51c52`      |
+| `specSourceUrl`           | https://github.com/ezclassify/contracts/tree/5057ce3ac51104dbe458a9e0ae1b17d192d51c52/libs/openapi/openapi.yaml             |
 | `targetRepo`              | `python`          |
-| `releaseDateUtc`          | `2026-11-29T02:49:22.000Z`          |
+| `releaseDateUtc`          | `2026-11-29T22:18:06.000Z`          |
 | `generatorScript@`        | `25b26389979b`      |
 
 `abiVersion` is the wire interface version the server reports on `/v1/health`. It is fixed at `v1`.
