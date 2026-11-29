@@ -1899,6 +1899,15 @@ class TestSchemeResources:
         assert summary.embedded_marking[0]["template"] == "({marking}) "
 
     @respx.mock
+    def test_summary_decodes_has_parts_false(self):
+        respx.get(_ctx_url("scheme")).mock(
+            return_value=httpx.Response(
+                200, json={**_SUMMARY_BODY, "hasParts": False}, headers=_HDR
+            )
+        )
+        assert _connect().scheme.summary().has_parts is False
+
+    @respx.mock
     def test_summary_without_has_parts_is_malformed(self):
         body = {k: v for k, v in _SUMMARY_BODY.items() if k != "hasParts"}
         respx.get(_ctx_url("scheme")).mock(
