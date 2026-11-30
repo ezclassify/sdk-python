@@ -1840,6 +1840,7 @@ _SUMMARY_BODY = {
     "name": "Levels",
     "description": "d",
     "roleAware": False,
+    "hasParts": True,
     "referenceSurfaceLabel": {"singular": "Handbook", "plural": "Handbooks"},
     # `embeddedMarking` is omitted, which is how the contract says a scheme
     # declares that inline marking is off.
@@ -1867,6 +1868,7 @@ class TestSchemeResources:
                     "name": "Levels",
                     "description": "d",
                     "roleAware": False,
+                    "hasParts": True,
                     "referenceSurfaceLabel": {
                         "singular": "Handbook",
                         "plural": "Handbooks",
@@ -1887,6 +1889,7 @@ class TestSchemeResources:
         assert "scheme" not in route.calls.last.request.url.params
         # Flat, not enveloped: no "result" wrapper to unwrap.
         assert summary.id == "levels"
+        assert summary.has_parts is True
         assert summary.default_render_format == "banner"
         assert summary.default_part_render_format == "portion"
         assert summary.default_whole_render_format == "banner"
@@ -1894,6 +1897,25 @@ class TestSchemeResources:
         # A list of embedded marking styles.
         assert summary.embedded_marking is not None
         assert summary.embedded_marking[0]["template"] == "({marking}) "
+
+    @respx.mock
+    def test_summary_decodes_has_parts_false(self):
+        respx.get(_ctx_url("scheme")).mock(
+            return_value=httpx.Response(
+                200, json={**_SUMMARY_BODY, "hasParts": False}, headers=_HDR
+            )
+        )
+        assert _connect().scheme.summary().has_parts is False
+
+    @respx.mock
+    def test_summary_without_has_parts_is_malformed(self):
+        body = {k: v for k, v in _SUMMARY_BODY.items() if k != "hasParts"}
+        respx.get(_ctx_url("scheme")).mock(
+            return_value=httpx.Response(200, json=body, headers=_HDR)
+        )
+        with pytest.raises(MalformedResponseError) as caught:
+            _connect().scheme.summary()
+        assert caught.value.path == "$.hasParts"
 
     @respx.mock
     def test_summary_reads_the_scheme_documents_own_whole_marking(self):
