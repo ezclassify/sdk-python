@@ -122,6 +122,7 @@ The refusals you are most likely to handle have their own subclasses:
 | `400` with code `INVALID_INPUT` | `InvalidInputError` | Fix the request; `detail` names the field, such as `outputFormat: nope` |
 | `413` with code `BODY_LIMIT` | `BodyLimitError` | Send a smaller body |
 | `413` with code `WORK_LIMIT` | `WorkLimitError` | Send less; `limit` names the work limit reached, such as `input-length` or `sweep` |
+| `404` with code `guide_not_found` | `GuideNotFoundError` | Name a guide the Context holds; a blank id is one it does not |
 | `503` | `ServiceUnavailableError` | Try again later, after `retry_after` seconds when the server sent one |
 | `504` | `ServerTimeoutError` | The deployment's own time limit ran out; try again or send less |
 
@@ -163,8 +164,8 @@ httpx does.
 Any operation can answer `429`. The exception then carries `retry_after`, the
 wait in seconds the server asked for, read from the `Retry-After` header and
 otherwise from the body's `retryAfter`. A `ServiceUnavailableError` carries the
-`Retry-After` wait too; the server always sends one when it is busy. It is
-`None` on every other error. The client never waits or retries on its own;
+wait from the `Retry-After` header alone; the server always sends one when it
+is busy. It is `None` on every other error. The client never waits or retries on its own;
 sleep for as long as your application allows and send the request again.
 
 ## Response caching
@@ -183,7 +184,8 @@ every call too.
 Every request member is part of the key, so `process` with different `outputs`
 or `suggest_for`, or `validate` given text and given facts, are different
 requests, while the same arguments in another keyword order are one. Concurrent
-identical calls share one HTTP request. A failed request, and a 200 whose body
+identical calls share one HTTP request, and a call that joins one waits no
+longer than that request may run. A failed request, and a 200 whose body
 is missing a member the contract requires, is never kept; the next call asks
 again. Each caller gets its own copy of a shared answer, so changing a result
 you were handed cannot change what another caller, or a later cached read,
@@ -199,21 +201,30 @@ numbers are the same in every EzClassify client and are not configurable.
 The Context description and the six scheme resource reads, `summary`,
 `concepts`, `categories`, `formats`, `scopes` and `label_presets`, are held
 apart from those answers. `connect_context` reads the description and nothing
-else. Each resource is read the first time you ask for it, at the concrete
-version the description names, and then held for as long as the handle lives.
+else, and calling `resolve()` again costs nothing once it is held. Each
+resource is read the first time you ask for it and then held for as long as the
+handle lives. A pinned handle reads it at its own version and asks for no
+description; an unpinned one reads it at the concrete version the held
+description names, reading the description first only when none is held.
+Concurrent first reads of the description, or of one resource, share one
+request.
 
 Every answer the server sends for a resolved Context names the composition
 that produced it: the scheme, its layers, guides, access policy and
 crosswalks, each at its resolved version and content. When an answer, a
 success or an error, names a different composition than the one the handle
-recorded, the handle drops every cached answer, the held description and the
-held resources at once, pinned or not, and reads each again when you next need
-it.
+recorded, even one it held before, the handle drops every cached answer, the
+held description and the held resources at once, pinned or not, and reads each
+again when you next need it. The answer that reported the change belongs to
+the new composition, so a successful one is kept; any other answer that was in
+flight across the change reaches its caller and is not kept.
 
 A handle serves one caller. When the server refuses that caller, with a 401 or
 with the constant `{"error": "not_found"}` 404 a deployment running
 authentication answers unauthenticated requests with, the handle drops every
-cached answer. A 404 about a missing resource leaves them in place. To act as
+cached answer. A 404 about a missing resource, such as `GuideNotFoundError`,
+leaves them in place. A guide id goes to the server exactly as you give it, a
+blank one included, and the server answers an id it does not hold. To act as
 someone else, build a new handle.
 
 `ctx.clear_cache()` drops every cached answer and keeps the held description

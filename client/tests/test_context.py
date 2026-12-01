@@ -19,6 +19,7 @@ from ezclassify_rest_client import (
     CtxSchemes,
     EzClassifyClientError,
     EzClassifyContext,
+    GuideNotFoundError,
     InvalidInputError,
     MalformedResponseError,
     RestClientCredentials,
@@ -1021,6 +1022,48 @@ class TestResponseCache:
             2,
             2,
         )
+
+    @respx.mock
+    def test_a_resource_read_that_reports_a_move_is_held_under_the_new_one(self):
+        describe = respx.get(f"{_BASE}/v1/ctx/{_CTX}/{_VER}").mock(
+            return_value=httpx.Response(
+                200, json=_describe_body(), headers={_COMPOSITION: _FIRST}
+            )
+        )
+        summary = respx.get(_ctx_url("scheme")).mock(
+            return_value=httpx.Response(
+                200, json=_SUMMARY_BODY, headers={_COMPOSITION: _MOVED}
+            )
+        )
+        with connect_context(_BASE, context_id=_CTX, context_version=_VER) as ctx:
+            ctx.scheme.summary()
+            ctx.scheme.summary()
+        assert (summary.call_count, describe.call_count) == (1, 1)
+
+    @respx.mock
+    def test_a_move_back_to_an_earlier_composition_is_a_move(self):
+        respx.get(f"{_BASE}/v1/ctx/{_CTX}/{_VER}").mock(
+            return_value=httpx.Response(
+                200, json=_describe_body(), headers={_COMPOSITION: _FIRST}
+            )
+        )
+        process = respx.post(_ctx_url("scheme/process")).mock(
+            return_value=httpx.Response(200, json=_envelope(_process_result()))
+        )
+        refusal = {"error": "bad", "code": "INVALID_INPUT", "detail": "filter: x"}
+        suggest = respx.post(_ctx_url("scheme/suggest")).mock(
+            side_effect=[
+                httpx.Response(400, json=refusal, headers={_COMPOSITION: c})
+                for c in (_MOVED, _FIRST)
+            ]
+        )
+        with connect_context(_BASE, context_id=_CTX, context_version=_VER) as ctx:
+            ctx.scheme.process("H")
+            for _ in range(2):
+                with pytest.raises(InvalidInputError):
+                    ctx.scheme.suggest("H")
+                ctx.scheme.process("H")
+        assert (process.call_count, suggest.call_count) == (3, 2)
 
     @respx.mock
     def test_a_response_without_a_composition_changes_nothing(self):
@@ -2622,15 +2665,47 @@ class TestGuide:
         }
 
     @respx.mock
-    def test_evaluate_many_refuses_a_blank_guide(self):
+    def test_evaluate_many_sends_a_blank_guide_as_given(self):
         route = respx.post(_ctx_url("guide/evaluate")).mock(
-            return_value=httpx.Response(200, json=_envelope({}), headers=_HDR)
-        )
-        with pytest.raises(ValueError, match="guide_id"):
-            _connect().guide.evaluate_many(
-                GuideRuleSelection(guide_id=" ", rule_id="r2")
+            return_value=httpx.Response(
+                404,
+                json={"error": "Guide not found", "code": "guide_not_found"},
+                headers={_COMPOSITION: _FIRST},
             )
-        assert not route.called
+        )
+        with pytest.raises(GuideNotFoundError):
+            _connect().guide.evaluate_many(GuideRuleSelection(guide_id=" ", rule_id=""))
+        assert json.loads(route.calls.last.request.content) == {
+            "selections": [{"guideId": " ", "ruleId": ""}]
+        }
+
+    @pytest.mark.parametrize("guide_id", ["no-such-guide", ""])
+    @respx.mock
+    def test_an_unknown_or_blank_guide_view_reaches_the_server_and_keeps_the_cache(
+        self, guide_id
+    ):
+        _describe_route()
+        process = respx.post(_ctx_url("scheme/process")).mock(
+            return_value=httpx.Response(
+                200, json=_envelope(_process_result()), headers={_COMPOSITION: _FIRST}
+            )
+        )
+        view = respx.get(_ctx_url("guide/view")).mock(
+            return_value=httpx.Response(
+                404,
+                json={"error": "Guide not found", "code": "guide_not_found"},
+                headers={_COMPOSITION: _FIRST},
+            )
+        )
+        with connect_context(_BASE, context_id=_CTX, context_version=_VER) as ctx:
+            ctx.scheme.process("H")
+            for _ in range(2):
+                with pytest.raises(GuideNotFoundError):
+                    ctx.guide.view(guide_id)
+            ctx.scheme.process("H")
+        assert view.call_count == 2
+        assert [c.request.url.params["guideId"] for c in view.calls] == [guide_id] * 2
+        assert process.call_count == 1
 
     @respx.mock
     def test_view(self):

@@ -111,7 +111,8 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
     """Call the exact registered public method, or a named literal boundary."""
     path = urlsplit(case.path)
     op = "/".join(path.path.split("/")[5:])
-    query = dict(parse_qsl(path.query)) or None
+    # A blank value is a value: a blank guideId goes out as given.
+    query = dict(parse_qsl(path.query, keep_blank_values=True)) or None
     if PRIVATE_SEAMS.get(case.id) is TRANSPORT_CACHE_READ:
         # Only a cache beneath the client sends a validator, so the request is
         # rebuilt with it; a 304 has no body to decode.

@@ -25,7 +25,7 @@ from urllib.parse import quote
 import httpx
 
 from ._deadline import deadline_transport, request_deadline, require_timeout
-from ._response_cache import HeldReads, ResponseCache
+from ._response_cache import HeldReads, ResponseCache, Ticket
 from .client import (
     MalformedResponseError,
     RestClientCredentials,
@@ -268,15 +268,18 @@ class EzClassifyContext:
     ``concepts``, ``categories``, ``formats``, ``scopes`` and
     ``label_presets``) are connection state: each is read the first time it is
     needed and then held, with no expiry, and :meth:`clear_cache` leaves them
-    alone. A resource is read at the concrete version the description names,
-    never at ``latest``.
+    alone. Concurrent first reads of one share a request. A resource is read
+    at a concrete version, never at ``latest``: a pinned binding's own, with
+    no description request, or else the one the held description names.
 
     Every response the server sends once it has resolved the Context names
     the composition that answered it, in ``X-EzClassify-Resolved-Composition``.
-    When an answer, a success or an error, names a different composition than
-    the one the handle recorded, the handle drops its cached answers, the held
-    description and the held resources at once, pinned or not, and reads them
-    again when next needed.
+    When an answer, a success or an error, names a composition other than the
+    one the handle recorded, even one it held before, the handle drops its
+    cached answers, the held description and the held resources at once,
+    pinned or not, and reads them again when next needed. A successful answer
+    that reported the move is kept under the new composition; no other answer
+    in flight across the move is kept.
 
     Every operation raises :class:`MalformedResponseError` for a success the
     contract does not allow, :class:`EzClassifyClientError` for a refusal or a
@@ -287,8 +290,8 @@ class EzClassifyContext:
     start to finish, the whole response body included. A request that runs
     out raises :class:`RequestTimeoutError`, an :class:`EzClassifyClientError`.
     A call answered from the cache makes no request; one that joins a request
-    already in flight for the same answer waits only as long as that request
-    may run.
+    already in flight for the same answer, or the same held read, waits no
+    longer than ``timeout``.
 
     Raises:
         TypeError: ``timeout`` is not a number.
@@ -395,6 +398,8 @@ class EzClassifyContext:
     def resolve(self) -> None:
         """Read the Context description, unless the handle already holds it.
 
+        Once it is held this costs no request, however often it is called.
+
         Raises:
             MalformedResponseError: The description is not the one the
                 contract describes.
@@ -468,21 +473,27 @@ class EzClassifyContext:
         check: Callable[[Any, int], object],
     ) -> Any:
         key = json.dumps([op, params], sort_keys=True, separators=(",", ":"))
+        # The version is settled before the shared read starts, so that read
+        # is one request and a caller joining it waits no longer than one
+        # request may run.
+        version = None if op == "" else self._resource_version()
 
-        def read() -> Any:
-            version = None if op == "" else self._resource_version()
-            raw, status = self._send("GET", op, params=params, version=version)
+        def read(ticket: Ticket) -> Any:
+            raw, status = self._send(
+                "GET", op, params=params, version=version, held=ticket
+            )
             check(raw, status)
             return raw
 
-        return self._held.get(key, read)
+        return self._held.get(key, read, self._timeout)
 
     def _resource_version(self) -> str:
         """The concrete version a scheme resource is read at.
 
-        A pinned binding names it. Otherwise it is the version the held
-        description names, so a resource is never read at ``latest``, and
-        the description is read first when the handle does not hold it.
+        A pinned binding names it, and the read asks for no description.
+        Otherwise it is the version the held description names, so a
+        resource is never read at ``latest``, and the description is read
+        first only when the handle does not hold it.
         """
         if self._pinned and self._version is not None:
             return self._version
@@ -517,14 +528,22 @@ class EzClassifyContext:
         """Name an operation for error messages: context id plus operation path."""
         return f"context {self._context_id} operation {op or 'describe'}"
 
-    def _capture(self, response: httpx.Response, keep_key: str | None = None) -> None:
+    def _capture(
+        self,
+        response: httpx.Response,
+        cached: Ticket | None = None,
+        held: Ticket | None = None,
+    ) -> None:
         """Record what a response says about the binding, success or error.
 
-        A composition other than the recorded one drops every cached answer
-        and the held state at once. The entry of the request that noticed the
-        move belongs to the new composition, so it stays. A response without
-        the header, such as a refusal sent before the Context resolved, says
-        nothing about the composition and changes nothing.
+        Any composition other than the recorded one moves the binding, even
+        one it held before: every cached answer and the held state go at once
+        and a new generation starts. The answer that reported the move
+        belongs to the new composition, so its pending read, ``cached`` or
+        ``held``, is adopted into that generation; nothing else in flight is
+        kept. A response without the header, such as a refusal sent before
+        the Context resolved, says nothing about the composition and changes
+        nothing.
         """
         resolved = response.headers.get(_RESOLVED_VERSION_HEADER)
         if resolved:
@@ -532,12 +551,14 @@ class EzClassifyContext:
         composition = response.headers.get(_RESOLVED_COMPOSITION_HEADER)
         if not composition:
             return
+        # The record and the drop happen together, so two answers naming two
+        # compositions cannot interleave their moves.
         with self._composition_lock:
             moved = self._composition is not None and composition != self._composition
             self._composition = composition
-        if moved:
-            self._response_cache.clear(keep_key)
-            self._held.drop()
+            if moved:
+                self._response_cache.clear(adopt=cached)
+                self._held.drop(adopt=held)
 
     def _cache_ttl(self, op: str) -> float:
         """Say how long an answer stays valid: forever when pinned, else an hour at most."""
@@ -610,9 +631,9 @@ class EzClassifyContext:
         params: Dict[str, Any] | None = None,
         check: _Check | None = None,
     ) -> _Model:
-        def read(cache_key: str | None) -> Tuple[Dict[str, Any], _Model]:
+        def read(ticket: Ticket | None) -> Tuple[Dict[str, Any], _Model]:
             raw, status = self._send(
-                method, op, body=body, params=params, cache_key=cache_key
+                method, op, body=body, params=params, cached=ticket
             )
             decoded = _decode_model(model, raw, self._describe(op), status)
             if check is not None:
@@ -624,7 +645,9 @@ class EzClassifyContext:
         key = self._cache_key(method, op, body, params)
         # The cache keeps only an answer that decoded, so a malformed one
         # raises for this caller and the next one asks the server again.
-        held = self._response_cache.get(key, self._cache_ttl(op), lambda: read(key)[0])
+        held = self._response_cache.get(
+            key, self._cache_ttl(op), lambda ticket: read(ticket)[0], self._timeout
+        )
         return model.from_dict(self._independent(held))
 
     @staticmethod
@@ -645,10 +668,15 @@ class EzClassifyContext:
         *,
         body: Dict[str, Any] | None = None,
         params: Dict[str, Any] | None = None,
-        cache_key: str | None = None,
+        cached: Ticket | None = None,
+        held: Ticket | None = None,
         version: str | None = None,
     ) -> Tuple[Any, int]:
-        """Send one request and return its decoded JSON body and status."""
+        """Send one request and return its decoded JSON body and status.
+
+        ``cached`` or ``held`` is the pending read this request answers, which
+        a composition move the response reports adopts.
+        """
         path = self._op_path(op, version)
         try:
             with request_deadline(self._timeout):
@@ -656,7 +684,7 @@ class EzClassifyContext:
                     response = self._client.post(path, json=body, params=params)
                 else:
                     response = self._client.get(path, params=params)
-            self._capture(response, cache_key)
+            self._capture(response, cached, held)
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             if _refuses_the_caller(exc.response):
@@ -1581,14 +1609,22 @@ class CtxGuide:
         self._ctx = ctx
 
     def scan(self, text: str, guide_id: Optional[str] = None) -> ContextGuideScanResult:
-        """Scan free text for guide rule matches, optionally narrowed to one guide."""
+        """Scan free text for guide rule matches, optionally narrowed to one guide.
+
+        ``guide_id`` goes out as given. A guide the Context does not hold, a
+        blank one included, raises :class:`GuideNotFoundError`.
+        """
         body: Dict[str, Any] = {"text": text}
         if guide_id is not None:
             body["guideId"] = guide_id
         return self._ctx._post("guide/scan", body, ContextGuideScanResult)
 
     def evaluate(self, guide_id: str, *rule_ids: str) -> ContextGuideEvaluationResult:
-        """Evaluate a guide with the given rule selection."""
+        """Evaluate a guide with the given rule selection.
+
+        ``guide_id`` goes out as given. A guide the Context does not hold, a
+        blank one included, raises :class:`GuideNotFoundError`.
+        """
         return self._ctx._post(
             "guide/evaluate",
             {"guideId": guide_id, "selectedRuleIds": list(rule_ids)},
@@ -1605,16 +1641,14 @@ class CtxGuide:
         rules selected from it, with its own dependencies and overrides, and
         the outcomes are rolled up per target scheme.
 
-        Raises:
-            ValueError: A selection's ``guide_id`` or ``rule_id`` was blank.
+        Each ``guide_id`` and ``rule_id`` goes out as given. A guide the
+        Context does not hold, a blank one included, raises
+        :class:`GuideNotFoundError`.
         """
-        wire: List[Dict[str, str]] = []
-        for selection in selections:
-            if not selection.guide_id or not selection.guide_id.strip():
-                raise ValueError("guide_id must not be blank or empty")
-            if not selection.rule_id or not selection.rule_id.strip():
-                raise ValueError("rule_id must not be blank or empty")
-            wire.append({"guideId": selection.guide_id, "ruleId": selection.rule_id})
+        wire = [
+            {"guideId": selection.guide_id, "ruleId": selection.rule_id}
+            for selection in selections
+        ]
         return self._ctx._post(
             "guide/evaluate", {"selections": wire}, ContextGuideEvaluationResult
         )
@@ -1623,8 +1657,10 @@ class CtxGuide:
         """Build a render-ready structural view of a guide.
 
         Args:
-            guide_id: The guide to view, sent as ``?guideId=``. Omitted, the
-                Context's first guide.
+            guide_id: The guide to view, sent as ``?guideId=`` exactly as
+                given. Omitted, the Context's first guide. A guide the Context
+                does not hold, a blank one included, raises
+                :class:`GuideNotFoundError`, which leaves the cache in place.
 
         The answer goes through the response cache, keyed by guide.
         """

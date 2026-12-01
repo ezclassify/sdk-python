@@ -45,7 +45,8 @@ class EzClassifyClientError(Exception):
     Every refusal reaches callers as this type. The refusals a caller is
     likely to handle on their own raise a subclass: :class:`InvalidInputError`
     (400 ``INVALID_INPUT``), :class:`BodyLimitError` and
-    :class:`WorkLimitError` (413), :class:`ServiceUnavailableError` (503) and
+    :class:`WorkLimitError` (413), :class:`GuideNotFoundError` (404
+    ``guide_not_found``), :class:`ServiceUnavailableError` (503) and
     :class:`ServerTimeoutError` (504).
 
     Attributes:
@@ -61,8 +62,9 @@ class EzClassifyClientError(Exception):
         retry_after: Seconds to wait before sending the request again, set on
             a 429 from the ``Retry-After`` header and, when the header is
             absent or unusable, from the body's ``retryAfter``, and on a 503
-            from the ``Retry-After`` header. ``None`` on every other error. The client never sleeps or retries on its own;
-            waiting is the caller's decision, bounded however it chooses.
+            from the ``Retry-After`` header alone. ``None`` on every other
+            status. The client never sleeps or retries on its own; waiting is
+            the caller's decision, bounded however it chooses.
     """
 
     def __init__(
@@ -185,6 +187,16 @@ class ServiceUnavailableError(EzClassifyClientError):
     """
 
 
+class GuideNotFoundError(EzClassifyClientError):
+    """Raised for a 404 with code ``guide_not_found``.
+
+    The Context holds no guide with the ``guide_id`` the call named, a blank
+    one included. The client sends a guide id as given and leaves this answer
+    to the server. It is about the guide alone: the handle's cached answers
+    stay.
+    """
+
+
 class ServerTimeoutError(EzClassifyClientError):
     """Raised for a 504.
 
@@ -214,6 +226,8 @@ def _error_type(status: int, code: str | None) -> type[EzClassifyClientError]:
         return BodyLimitError
     if status == 413 and code == "WORK_LIMIT":
         return WorkLimitError
+    if status == 404 and code == "guide_not_found":
+        return GuideNotFoundError
     if status == 503:
         return ServiceUnavailableError
     if status == 504:
@@ -268,7 +282,7 @@ def _retry_after(
     if response.status_code not in (429, 503):
         return None
     header = _seconds(response.headers.get("Retry-After"))
-    if header is not None:
+    if header is not None or response.status_code == 503:
         return header
     return _seconds(payload.get("retryAfter")) if payload else None
 

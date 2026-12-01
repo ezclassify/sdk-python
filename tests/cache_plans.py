@@ -435,19 +435,25 @@ class PlanRun:
             return
         assert gate.arrived.wait(STEP_TIMEOUT), f"{case_id}: request never arrived"
         assert self.ctx is not None
-        cache = self.ctx._response_cache
+        ctx = self.ctx
+
+        # A response answer is shared through the cache, connection state
+        # through the held reads; a case belongs to exactly one of them.
+        def waiting() -> int:
+            return ctx._response_cache.waiting() + ctx._held.waiting()
+
         # One caller owns the request; the rest must be seen waiting on it.
         wanted = self.joined[case_id] - 1
         deadline = threading.Event()
         timer = threading.Timer(STEP_TIMEOUT, deadline.set)
         timer.start()
         try:
-            while cache.waiting() < wanted and not deadline.is_set():
+            while waiting() < wanted and not deadline.is_set():
                 deadline.wait(0.005)
         finally:
             timer.cancel()
-        assert cache.waiting() == wanted, (
-            f"{case_id}: {cache.waiting()} callers joined, expected {wanted}"
+        assert waiting() == wanted, (
+            f"{case_id}: {waiting()} callers joined, expected {wanted}"
         )
 
     def _caller(self, name: str, step: dict[str, Any]) -> None:
