@@ -86,15 +86,25 @@ python3 -m main --server https://runtime.example.com --file sample.txt
 
 MCP mode spawns the `ezclassify-mcp` binary from your runtime's release archive
 instead of calling the REST API. Put the binary on `PATH` or name it with
-`MCP_SERVER_PATH`. The runtime needs a valid license and a signed content
-bundle, which it reads from the environment the example passes through:
+`MCP_SERVER_PATH`. The runtime needs a valid license, the trust manifest
+delivered with it and a signed content bundle, which it reads from the
+environment the example passes through:
 
 ```sh
 export EZCLASSIFY_ARTIFACT_DIR=/var/lib/ezclassify
 export EZCLASSIFY_LICENSE_LOCATION=/etc/ezclassify/license.ezl
+export EZCLASSIFY_TRUST_MANIFEST_FILE=/etc/ezclassify/trust-manifest.json
 export EZCLASSIFY_BUNDLE_DIR=/etc/ezclassify/bundles
+export EZCLASSIFY_IDENTITY_HASH_KEY=$(openssl rand -hex 32)
+export EZCLASSIFY_AUDIT_USER_ID_POINTER=/user/id
+export EZCLASSIFY_AUDIT_RESOURCE_ID_POINTER=/resource/id
 export EZCLASSIFY_CALLER_ORGANIZATION_ID=<your organization id>
 ```
+
+Decision audit is on by default, so the runtime refuses to start without the
+two audit pointers and the identity hash key. The `openssl` line generates
+the key; do it once, then keep that value the same across restarts and back it
+up. A new key gives the same user a new pseudonym in the audit records.
 
 Then run the example:
 
