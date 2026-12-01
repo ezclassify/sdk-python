@@ -159,9 +159,11 @@ class Replay:
         del self.pending[case.id]
         self.hits[case.id] += 1
         self.requests.append(request)
+        # A 304 carries no body at all, which the recording holds as null.
+        content = b"" if case.status == 304 else json.dumps(case.response_body).encode()
         response = httpx.Response(
             case.status,
-            content=json.dumps(case.response_body).encode(),
+            content=content,
             headers=case.response_headers,
             request=request,
         )

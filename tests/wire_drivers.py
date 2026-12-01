@@ -112,6 +112,12 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
     path = urlsplit(case.path)
     op = "/".join(path.path.split("/")[5:])
     query = dict(parse_qsl(path.query)) or None
+    if PRIVATE_SEAMS.get(case.id) is TRANSPORT_CACHE_READ:
+        # Only a cache beneath the client sends a validator, so the request is
+        # rebuilt with it; a 304 has no body to decode.
+        response = ctx._client.get(ctx._op_path(op), headers=case.request_headers)
+        assert response.status_code == 304
+        return None
     if case.id in PRIVATE_SEAMS:
         if case.method == "POST":
             assert isinstance(case.body, dict)
@@ -143,7 +149,10 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
             "scheme/label-presets": s.label_presets,
             "access/rules": ctx.access.rules,
             "crosswalk/describe": ctx.crosswalk.describe,
+            "scheme/view": s.view,
         }
+        if op == "guide/view":
+            return ctx.guide.view(query.get("guideId") if query else None)
         return resources[op]()
     body = case.body
     assert isinstance(body, dict)
@@ -206,8 +215,6 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
         )
     if op == "scheme/diff":
         return s.diff(_text(body, "a"), _text(body, "b"))
-    if op == "scheme/view":
-        return s.view()
     if op == "scheme/notices":
         return s.notices(_facts(body["assertions"]))
     if op == "scheme/scan":
@@ -247,8 +254,6 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
         rules = _strings(body, "selectedRuleIds")
         assert rules is not None
         return ctx.guide.evaluate(_text(body, "guideId"), *rules)
-    if op == "guide/view":
-        return ctx.guide.view(_optional_text(body, "guideId"))
     if op == "crosswalk/translate":
         if "assertions" in body:
             return ctx.crosswalk.translate(
@@ -310,6 +315,10 @@ UNDECLARED_ROUTE = (
     "The route or method is not one the contract declares, so no public method "
     "reaches it."
 )
+TRANSPORT_CACHE_READ = (
+    "The request carries If-None-Match, which only an HTTP cache beneath the "
+    "client sends; the client itself never does and never sees a 304."
+)
 UNSENT_OPERATION = (
     "The client deliberately never sends this operation; NOT_SENT in "
     "test_spec_operation_coverage says why."
@@ -341,4 +350,5 @@ PRIVATE_SEAMS: dict[str, str] = {
     "ctx-scheme-label-presets.undeclared-query-parameter": UNBUILDABLE_REQUEST,
     "ctx-scheme-process.undeclared-query-parameter": UNBUILDABLE_REQUEST,
     "health.undeclared-query-parameter": UNBUILDABLE_REQUEST,
+    "ctx-scheme-summary.not-modified": TRANSPORT_CACHE_READ,
 }

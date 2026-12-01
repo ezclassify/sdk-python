@@ -115,3 +115,50 @@ def test_waiting_counts_callers_joined_to_a_pending_entry():
     # A hit on a settled entry never waits, so it is not counted either.
     assert cache.get("same", 60.0, load) == "answer"
     assert cache.waiting() == 0
+
+
+def test_a_held_read_is_shared_and_kept_until_dropped():
+    held = _response_cache.HeldReads()
+    calls = [0]
+
+    def load():
+        calls[0] += 1
+        return calls[0]
+
+    assert held.get("k", load) == 1
+    assert held.get("k", load) == 1
+    held.drop()
+    assert held.get("k", load) == 2
+
+
+def test_a_held_read_in_flight_when_dropped_answers_but_is_not_kept():
+    held = _response_cache.HeldReads()
+    started = Event()
+    release = Event()
+    calls = [0]
+
+    def slow():
+        calls[0] += 1
+        started.set()
+        assert release.wait(2)
+        return "old"
+
+    with ThreadPoolExecutor(max_workers=1) as executor:
+        pending = executor.submit(held.get, "k", slow)
+        assert started.wait(2)
+        held.drop()
+        release.set()
+        assert pending.result(timeout=2) == "old"
+    assert held.get("k", lambda: "new") == "new"
+    assert calls[0] == 1
+
+
+def test_a_failed_held_read_is_not_kept():
+    held = _response_cache.HeldReads()
+
+    def fail():
+        raise RuntimeError("refused")
+
+    with pytest.raises(RuntimeError):
+        held.get("k", fail)
+    assert held.get("k", lambda: "answer") == "answer"

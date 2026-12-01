@@ -19,6 +19,7 @@ from ezclassify_rest_client import (
     CtxSchemes,
     EzClassifyClientError,
     EzClassifyContext,
+    InvalidInputError,
     MalformedResponseError,
     RestClientCredentials,
     connect_context,
@@ -62,6 +63,9 @@ _CTX = "acme-ctx"
 _VER = "1.0.0"
 _HDR = {"X-EzClassify-Resolved-Version": "9.9.9"}
 _RESOLVED = "X-EzClassify-Resolved-Version"
+_COMPOSITION = "X-EzClassify-Resolved-Composition"
+_FIRST = "a" * 64
+_MOVED = "b" * 64
 
 
 def _artifact(kind: str, artifact_id: str) -> dict:
@@ -434,11 +438,9 @@ class TestConnect:
             assert ctx.version is None
             assert ctx.resolved_version == "2.4.0"
             ctx.scheme.process("H")
-            ctx.describe()
         # The bare Context URL lists versions, so describing asks for latest,
         # which the server resolves exactly as it resolves an omitted version.
         assert [call.request.url.path for call in describe.calls] == [
-            f"/v1/ctx/{_CTX}/latest",
             f"/v1/ctx/{_CTX}/latest",
         ]
         assert "x-ezclassify-context-token" not in process.calls.last.request.headers
@@ -506,14 +508,14 @@ def _connect():
 
 
 class TestDescribe:
-    """``describe`` answers what the Context is made of, typed, on every call."""
+    """``describe`` answers what the Context is made of, typed, from held state."""
 
     @respx.mock
     def test_reads_every_component_with_declared_and_resolved_versions(self):
         route = _describe_route()
         with connect_context(_BASE, context_id=_CTX, context_version=_VER) as ctx:
             description = ctx.describe()
-        assert route.call_count == 2  # connect, then this call
+        assert route.call_count == 1  # connect read it; describe holds it
         assert isinstance(description, ContextDescription)
         assert (description.id, description.version) == (_CTX, _VER)
         assert description.scheme.id == "levels"
@@ -557,27 +559,38 @@ class TestDescribe:
         assert description.layers == [] and description.access is None
 
     @respx.mock
-    def test_each_call_makes_a_request_and_clear_cache_has_nothing_to_drop(self):
+    def test_connect_reads_it_once_and_clear_cache_keeps_it(self):
         route = _describe_route()
         with connect_context(_BASE, context_id=_CTX, context_version=_VER) as ctx:
             ctx.describe()
             ctx.describe()
             ctx.clear_cache()
             ctx.describe()
-        assert route.call_count == 4
+        assert route.call_count == 1
 
     @respx.mock
-    def test_a_body_that_is_not_a_description_is_refused(self):
-        respx.get(f"{_BASE}/v1/ctx/{_CTX}/{_VER}").mock(
+    def test_each_caller_gets_its_own_description(self):
+        _describe_route()
+        with connect_context(_BASE, context_id=_CTX, context_version=_VER) as ctx:
+            first = ctx.describe()
+            first.guides.clear()
+            assert [g.id for g in ctx.describe().guides] == ["handling"]
+
+    @respx.mock
+    def test_a_body_that_is_not_a_description_is_refused_and_not_held(self):
+        route = respx.get(f"{_BASE}/v1/ctx/{_CTX}/{_VER}").mock(
             side_effect=[
-                httpx.Response(200, json=_describe_body(), headers=_HDR),
                 httpx.Response(200, json={"id": _CTX}, headers=_HDR),
+                httpx.Response(200, json=_describe_body(), headers=_HDR),
             ]
         )
-        with connect_context(_BASE, context_id=_CTX, context_version=_VER) as ctx:
+        ctx = EzClassifyContext(_BASE, context_id=_CTX, context_version=_VER)
+        with ctx:
             with pytest.raises(MalformedResponseError) as raised:
                 ctx.describe()
+            assert ctx.describe().id == _CTX
         assert raised.value.path == "$.version"
+        assert route.call_count == 2
 
     @respx.mock
     def test_connect_refuses_a_description_the_contract_does_not_allow(self):
@@ -594,15 +607,83 @@ class TestDescribe:
     @respx.mock
     def test_an_unknown_context_raises_the_client_error(self):
         route = respx.get(f"{_BASE}/v1/ctx/{_CTX}/{_VER}").mock(
+            return_value=httpx.Response(404, json={"error": "No such context"})
+        )
+        with pytest.raises(EzClassifyClientError) as caught:
+            connect_context(_BASE, context_id=_CTX, context_version=_VER)
+        assert caught.value.status_code == 404
+        assert route.call_count == 1
+
+
+class TestHeldResources:
+    """The six scheme resource reads are connection state, read once and held."""
+
+    @respx.mock
+    def test_a_resource_is_read_once_and_kept_through_clear_cache(self):
+        route = respx.get(_ctx_url("scheme/concepts")).mock(
+            return_value=httpx.Response(200, json=[_concept_view()], headers=_HDR)
+        )
+        with _connect() as ctx:
+            ctx.scheme.concepts()
+            ctx.scheme.concepts()
+            ctx.clear_cache()
+            ctx.scheme.concepts()
+        assert route.call_count == 1
+
+    @respx.mock
+    def test_each_scheme_holds_its_own_resources(self):
+        route = respx.get(_ctx_url("scheme/scopes")).mock(
+            return_value=httpx.Response(200, json=[], headers=_HDR)
+        )
+        with _connect() as ctx:
+            ctx.scheme.scopes()
+            ctx.schemes.get("legacy").scopes()
+            ctx.schemes.get("legacy").scopes()
+        assert [call.request.url.query for call in route.calls] == [
+            b"",
+            b"scheme=legacy",
+        ]
+
+    @respx.mock
+    def test_an_unpinned_binding_reads_resources_at_the_described_version(self):
+        describe = respx.get(f"{_BASE}/v1/ctx/{_CTX}/latest").mock(
+            return_value=httpx.Response(
+                200, json=_describe_body(version="4.2.0"), headers={_RESOLVED: "4.2.0"}
+            )
+        )
+        concepts = respx.get(f"{_BASE}/v1/ctx/{_CTX}/4.2.0/scheme/concepts").mock(
+            return_value=httpx.Response(200, json=[_concept_view()])
+        )
+        for version in (None, "latest"):
+            with connect_context(
+                _BASE, context_id=_CTX, context_version=version
+            ) as ctx:
+                ctx.scheme.concepts()
+        assert concepts.call_count == 2
+        assert describe.call_count == 2
+
+    @respx.mock
+    def test_each_caller_gets_its_own_resource_list(self):
+        respx.get(_ctx_url("scheme/concepts")).mock(
+            return_value=httpx.Response(200, json=[_concept_view()], headers=_HDR)
+        )
+        with _connect() as ctx:
+            first = ctx.scheme.concepts()
+            first.clear()
+            assert len(ctx.scheme.concepts()) == 1
+
+    @respx.mock
+    def test_a_malformed_resource_is_not_held(self):
+        route = respx.get(_ctx_url("scheme/concepts")).mock(
             side_effect=[
-                httpx.Response(200, json=_describe_body(), headers=_HDR),
-                httpx.Response(404, json={"error": "No such context"}, headers=_HDR),
+                httpx.Response(200, json=[{"id": "L_H"}], headers=_HDR),
+                httpx.Response(200, json=[_concept_view()], headers=_HDR),
             ]
         )
-        with connect_context(_BASE, context_id=_CTX, context_version=_VER) as ctx:
-            with pytest.raises(EzClassifyClientError) as caught:
-                ctx.describe()
-        assert caught.value.status_code == 404
+        with _connect() as ctx:
+            with pytest.raises(MalformedResponseError):
+                ctx.scheme.concepts()
+            assert len(ctx.scheme.concepts()) == 1
         assert route.call_count == 2
 
 
@@ -710,6 +791,8 @@ class TestResponseCache:
             "scheme/describe-concept",
             "access/rules",
             "crosswalk/describe",
+            "scheme/view",
+            "guide/view",
         }
 
     @respx.mock
@@ -845,57 +928,121 @@ class TestResponseCache:
             assert ctx.scheme.process("H").result.rendered == "H"
             assert route.call_count == 2
 
-    @respx.mock
-    def test_latest_response_expires_and_version_change_clears_prior_reads(
-        self, monkeypatch
-    ):
-        from ezclassify_rest_client import _response_cache
+    @pytest.mark.parametrize(
+        ("op", "ttl"),
+        [
+            ("scheme/scan", 120.0),
+            ("scheme/process", 300.0),
+            ("scheme/view", 300.0),
+            ("scheme/describe-concept", 3600.0),
+            ("access/rules", 3600.0),
+            ("crosswalk/describe", 3600.0),
+        ],
+    )
+    def test_unpinned_answers_live_the_fixed_ttl_and_pinned_ones_forever(self, op, ttl):
+        unpinned = EzClassifyContext(_BASE, context_id=_CTX, context_version="latest")
+        pinned = EzClassifyContext(_BASE, context_id=_CTX, context_version=_VER)
+        assert unpinned._cache_ttl(op) == ttl
+        assert pinned._cache_ttl(op) == float("inf")
+        unpinned.close()
+        pinned.close()
 
-        clock = [1_000.0]
-        monkeypatch.setattr(_response_cache, "monotonic", lambda: clock[0])
+    @respx.mock
+    def test_a_moved_resolved_version_alone_clears_nothing(self):
+        # Only the composition says whether held answers still hold; a new
+        # resolved version always arrives with a new composition.
         respx.get(f"{_BASE}/v1/ctx/{_CTX}/latest").mock(
             return_value=httpx.Response(
-                200, json=_describe_body(), headers={_RESOLVED: "1.0.0"}
+                200,
+                json=_describe_body(),
+                headers={_RESOLVED: "1.0.0", _COMPOSITION: _FIRST},
             )
         )
-        route = respx.post(f"{_BASE}/v1/ctx/{_CTX}/latest/scheme/process").mock(
-            side_effect=[
-                httpx.Response(
-                    200,
-                    json=_envelope(_process_result()),
-                    headers={_RESOLVED: "1.0.0"},
-                ),
-                httpx.Response(
-                    200,
-                    json=_envelope(_process_result()),
-                    headers={_RESOLVED: "2.0.0"},
-                ),
-                httpx.Response(
-                    200,
-                    json=_envelope(_process_result()),
-                    headers={_RESOLVED: "2.0.0"},
-                ),
-            ]
+        process = respx.post(f"{_BASE}/v1/ctx/{_CTX}/latest/scheme/process").mock(
+            return_value=httpx.Response(
+                200, json=_envelope(_process_result()), headers={_RESOLVED: "1.0.0"}
+            )
         )
-        rules = respx.get(f"{_BASE}/v1/ctx/{_CTX}/latest/access/rules").mock(
-            side_effect=[
-                httpx.Response(200, json={"rules": []}, headers={_RESOLVED: "1.0.0"}),
-                httpx.Response(200, json={"rules": []}, headers={_RESOLVED: "2.0.0"}),
-            ]
+        respx.post(f"{_BASE}/v1/ctx/{_CTX}/latest/scheme/suggest").mock(
+            return_value=httpx.Response(
+                200,
+                json=_envelope({"suggestions": [], "warnings": []}),
+                headers={_RESOLVED: "2.0.0", _COMPOSITION: _FIRST},
+            )
         )
         with connect_context(_BASE, context_id=_CTX, context_version="latest") as ctx:
             ctx.scheme.process("H")
-            ctx.access.rules()
-            ctx.access.rules()
-            assert rules.call_count == 1
-            clock[0] += 301.0
-            ctx.scheme.process("H")
-            assert route.call_count == 2
+            ctx.scheme.suggest("H")
             assert ctx.resolved_version == "2.0.0"
             ctx.scheme.process("H")
-            assert route.call_count == 2
-            ctx.access.rules()
-            assert rules.call_count == 2
+        assert process.call_count == 1
+
+    @pytest.mark.parametrize("status", [200, 400])
+    @respx.mock
+    def test_an_answer_naming_another_composition_drops_everything_held(self, status):
+        describe = respx.get(f"{_BASE}/v1/ctx/{_CTX}/{_VER}").mock(
+            return_value=httpx.Response(
+                200, json=_describe_body(), headers={_COMPOSITION: _FIRST}
+            )
+        )
+        process = respx.post(_ctx_url("scheme/process")).mock(
+            return_value=httpx.Response(
+                200, json=_envelope(_process_result()), headers={_COMPOSITION: _FIRST}
+            )
+        )
+        summary = respx.get(_ctx_url("scheme")).mock(
+            return_value=httpx.Response(
+                200, json=_SUMMARY_BODY, headers={_COMPOSITION: _FIRST}
+            )
+        )
+        suggest_body = (
+            _envelope({"suggestions": [], "warnings": []})
+            if status == 200
+            else {"error": "bad", "code": "INVALID_INPUT", "detail": "filter: x"}
+        )
+        respx.post(_ctx_url("scheme/suggest")).mock(
+            return_value=httpx.Response(
+                status, json=suggest_body, headers={_COMPOSITION: _MOVED}
+            )
+        )
+        with connect_context(_BASE, context_id=_CTX, context_version=_VER) as ctx:
+            ctx.scheme.process("H")
+            ctx.scheme.summary()
+            if status == 200:
+                ctx.scheme.suggest("H")
+            else:
+                with pytest.raises(InvalidInputError):
+                    ctx.scheme.suggest("H")
+            ctx.scheme.process("H")
+            ctx.scheme.summary()
+            ctx.describe()
+        assert (process.call_count, summary.call_count, describe.call_count) == (
+            2,
+            2,
+            2,
+        )
+
+    @respx.mock
+    def test_a_response_without_a_composition_changes_nothing(self):
+        respx.get(f"{_BASE}/v1/ctx/{_CTX}/{_VER}").mock(
+            return_value=httpx.Response(
+                200, json=_describe_body(), headers={_COMPOSITION: _FIRST}
+            )
+        )
+        process = respx.post(_ctx_url("scheme/process")).mock(
+            return_value=httpx.Response(
+                200, json=_envelope(_process_result()), headers={_COMPOSITION: _FIRST}
+            )
+        )
+        respx.post(_ctx_url("scheme/suggest")).mock(
+            return_value=httpx.Response(429, json={"error": "slow", "retryAfter": 1})
+        )
+        with connect_context(_BASE, context_id=_CTX, context_version=_VER) as ctx:
+            ctx.scheme.process("H")
+            with pytest.raises(EzClassifyClientError):
+                ctx.scheme.suggest("H")
+            ctx.scheme.process("H")
+        assert process.call_count == 1
 
     @respx.mock
     def test_disable_cache_keeps_scheme_reads_on_the_wire(self):
@@ -1798,7 +1945,7 @@ class TestScheme:
 
     @respx.mock
     def test_view(self):
-        respx.post(_ctx_url("scheme/view")).mock(
+        route = respx.get(_ctx_url("scheme/view")).mock(
             return_value=httpx.Response(
                 200,
                 json=_envelope(
@@ -1832,6 +1979,7 @@ class TestScheme:
         )
         assert result.result.vocabulary["concept"].singular == "item"
         assert result.result.vocabulary["concept"].plural == "items"
+        assert route.calls.last.request.content == b""
 
 
 _SUMMARY_BODY = {
@@ -2221,7 +2369,7 @@ _SCHEME_VIEW_CALLS = {
     ),
     "diff": ("POST", "scheme/diff", lambda s: s.diff("H", "L")),
     "notices": ("POST", "scheme/notices", lambda s: s.notices([_FACT])),
-    "view": ("POST", "scheme/view", lambda s: s.view()),
+    "view": ("GET", "scheme/view", lambda s: s.view()),
     "summary": ("GET", "scheme", lambda s: s.summary()),
     "concepts": ("GET", "scheme/concepts", lambda s: s.concepts()),
     "categories": ("GET", "scheme/categories", lambda s: s.categories()),
@@ -2486,7 +2634,7 @@ class TestGuide:
 
     @respx.mock
     def test_view(self):
-        respx.post(_ctx_url("guide/view")).mock(
+        route = respx.get(_ctx_url("guide/view")).mock(
             return_value=httpx.Response(
                 200,
                 json=_envelope(
@@ -2512,11 +2660,48 @@ class TestGuide:
         )
         assert result.result.vocabulary["rule"].singular == "entry"
         assert result.result.vocabulary["rule"].plural == "entries"
+        request = route.calls.last.request
+        assert request.url.params["guideId"] == "g1"
+        assert request.content == b""
+
+    @respx.mock
+    def test_view_without_a_guide_id_names_none(self):
+        route = respx.get(_ctx_url("guide/view")).mock(
+            return_value=httpx.Response(
+                200,
+                json=_envelope(
+                    {
+                        "id": "g1",
+                        "name": "Guide",
+                        "description": "",
+                        "categories": [],
+                        "uncategorized": [],
+                    }
+                ),
+                headers=_HDR,
+            )
+        )
+        _connect().guide.view()
+        assert route.calls.last.request.url.query == b""
+
+    @respx.mock
+    def test_views_are_cached_per_guide(self):
+        body = {"id": "g", "name": "G", "description": "", "categories": []}
+        route = respx.get(_ctx_url("guide/view")).mock(
+            return_value=httpx.Response(
+                200, json=_envelope({**body, "uncategorized": []}), headers=_HDR
+            )
+        )
+        with _connect() as ctx:
+            ctx.guide.view("g1")
+            ctx.guide.view("g1")
+            ctx.guide.view("g2")
+        assert route.call_count == 2
 
     @respx.mock
     def test_view_reads_the_guide_documents_own_whole_marking(self):
         view = {"id": "g1", "name": "Guide", "description": "", "categories": []}
-        route = respx.post(_ctx_url("guide/view")).mock(
+        route = respx.get(_ctx_url("guide/view")).mock(
             return_value=httpx.Response(
                 200,
                 json=_envelope({**view, "uncategorized": [], "marking": "HIGH"}),

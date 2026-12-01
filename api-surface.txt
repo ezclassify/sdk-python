@@ -10,10 +10,11 @@
 package ezclassify-rest-client (client/ezclassify_rest_client)
 
 module ezclassify_rest_client
-  __all__ = [AccessComparisonResult, AccessDecision, AccessOperand, AccessRequirementsDescription, AccessRuleActivation, AccessRuleDescription, AccessRuleResult, AggregateResult, ArtifactReference, Assertion, AssertionReference, AssertionSupport, AssessmentLimitation, AuditPart, AuditWhole, CategoryView, Change, ConceptColor, ConceptDescription, ConceptView, Confidence, ContentEvidenceSpan, ContextAccessDecisionResult, ContextAccessRequirementsResult, ContextComponent, ContextCrosswalkTranslationResult, ContextDescription, ContextDocumentAuditResult, ContextGuideEvaluationResult, ContextGuideScanResult, ContextGuideViewResult, ContextResolution, ContextSchemeAggregateResult, ContextSchemeConceptDescriptionResult, ContextSchemeCoverageResult, ContextSchemeDescriptor, ContextSchemeDiffResult, ContextSchemeExplainResult, ContextSchemeNoticesResult, ContextSchemeProcessResult, ContextSchemeRenderResult, ContextSchemeScanResult, ContextSchemeSuggestForCategoriesResult, ContextSchemeSuggestResult, ContextSchemeValidateResult, ContextSchemeViewResult, CoverageReport, CtxAccess, CtxAccessRulesResponseBody, CtxCrosswalk, CtxCrosswalkDescribeResponseBody, CtxDocument, CtxGuide, CtxScheme, CtxSchemes, DiffResult, DocumentAuditReport, DocumentGuideAssessment, DocumentResponseCounts, DocumentResponseProjection, EngineWarning, EvaluationResult, ExplanationTrace, EzClassifyClient, EzClassifyClientError, EzClassifyContext, Fix, FixConceptReference, FormatView, GuideBreakdownEntry, GuideCompiledDetail, GuideCompiledResult, GuideContentEvaluation, GuideDeterminationInput, GuideFactReference, GuideFindingDetermination, GuideNomination, GuideRule, GuideRuleSelection, GuideScanResult, GuideScanSpan, GuideScopeCoverage, GuideUnitEvaluation, LabelPresetView, MalformedResponseError, ManualGuideSelection, ManualGuideSelectionInput, MarkingColorRule, MarkingValidation, Notice, PingResult, ProcessResult, ReferenceSurfaceLabel, RenderResponse, RequestTimeoutError, RestClientCredentials, RuleReference, ScanLimits, ScanMatch, ScanResponseBody, SchemeScope, SchemeSummary, StructuralView, StructuralViewCategory, SuggestResult, Suggestion, Term, TraceEntry, TraceInference, TraceRepair, TraceValidationIssue, UnmarkedSpan, UnreadMark, ValidateResult, ValidationError, connect_context, utf8_byte_offset, utf8_index]
+  __all__ = [AccessComparisonResult, AccessDecision, AccessOperand, AccessRequirementsDescription, AccessRuleActivation, AccessRuleDescription, AccessRuleResult, AggregateResult, ArtifactReference, Assertion, AssertionReference, AssertionSupport, AssessmentLimitation, AuditPart, AuditWhole, BodyLimitError, CategoryView, Change, ConceptColor, ConceptDescription, ConceptView, Confidence, ContentEvidenceSpan, ContextAccessDecisionResult, ContextAccessRequirementsResult, ContextComponent, ContextCrosswalkTranslationResult, ContextDescription, ContextDocumentAuditResult, ContextGuideEvaluationResult, ContextGuideScanResult, ContextGuideViewResult, ContextResolution, ContextSchemeAggregateResult, ContextSchemeConceptDescriptionResult, ContextSchemeCoverageResult, ContextSchemeDescriptor, ContextSchemeDiffResult, ContextSchemeExplainResult, ContextSchemeNoticesResult, ContextSchemeProcessResult, ContextSchemeRenderResult, ContextSchemeScanResult, ContextSchemeSuggestForCategoriesResult, ContextSchemeSuggestResult, ContextSchemeValidateResult, ContextSchemeViewResult, CoverageReport, CtxAccess, CtxAccessRulesResponseBody, CtxCrosswalk, CtxCrosswalkDescribeResponseBody, CtxDocument, CtxGuide, CtxScheme, CtxSchemes, DiffResult, DocumentAuditReport, DocumentGuideAssessment, DocumentResponseCounts, DocumentResponseProjection, EngineWarning, EvaluationResult, ExplanationTrace, EzClassifyClient, EzClassifyClientError, EzClassifyContext, Fix, FixConceptReference, FormatView, GuideBreakdownEntry, GuideCompiledDetail, GuideCompiledResult, GuideContentEvaluation, GuideDeterminationInput, GuideFactReference, GuideFindingDetermination, GuideNomination, GuideRule, GuideRuleSelection, GuideScanResult, GuideScanSpan, GuideScopeCoverage, GuideUnitEvaluation, InvalidInputError, LabelPresetView, MalformedResponseError, ManualGuideSelection, ManualGuideSelectionInput, MarkingColorRule, MarkingValidation, Notice, PingResult, ProcessResult, ReferenceSurfaceLabel, RenderResponse, RequestTimeoutError, RestClientCredentials, RuleReference, ScanLimits, ScanMatch, ScanResponseBody, SchemeScope, SchemeSummary, ServerTimeoutError, ServiceUnavailableError, StructuralView, StructuralViewCategory, SuggestResult, Suggestion, Term, TraceEntry, TraceInference, TraceRepair, TraceValidationIssue, UnmarkedSpan, UnreadMark, ValidateResult, ValidationError, WorkLimitError, connect_context, utf8_byte_offset, utf8_index]
 
 module ezclassify_rest_client.client
   APPLICATION_ID_HEADER = "x-ezclassify-application-id"
+  class BodyLimitError(EzClassifyClientError)
   class EzClassifyClient
     def __enter__(self) -> "EzClassifyClient"
     def __exit__(self, *_: Any) -> None
@@ -26,6 +27,7 @@ module ezclassify_rest_client.client
     def ping(self) -> PingResult
   class EzClassifyClientError(Exception)
     def __init__(self, message: str, status_code: int = 0, *, code: str | None = None, detail: str | None = None, payload: Dict[str, Any] | None = None, retry_after: float | None = None) -> None
+  class InvalidInputError(EzClassifyClientError)
   class MalformedResponseError(EzClassifyClientError)
     def __init__(self, message: str, status_code: int, *, path: str) -> None
   @dataclass class PingResult
@@ -37,6 +39,10 @@ module ezclassify_rest_client.client
     def __post_init__(self) -> None
     access_token: str | None = None
     context_token: str | None = None
+  class ServerTimeoutError(EzClassifyClientError)
+  class ServiceUnavailableError(EzClassifyClientError)
+  class WorkLimitError(EzClassifyClientError)
+    def __init__(self, message: str, status_code: int = 413, *, code: str | None = None, detail: str | None = None, payload: Dict[str, Any] | None = None, retry_after: float | None = None) -> None
   logger = logging.getLogger(__name__)
   def validate_application_id(application_id: str) -> str
 
@@ -868,11 +874,10 @@ module ezclassify_rest_client.models
   class ScanLimits(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    limit_hit: Optional[Union[Literal['input-length', 'transitions', 'lookups', 'live-states'], str]] = Field(default=None, alias='limitHit')
+    limit_hit: Optional[Union[Literal['input-length', 'transitions', 'lookups', 'live-states', 'sweep'], str]] = Field(default=None, alias='limitHit')
     model_config = ConfigDict(populate_by_name=True)
-    regions_capped: Optional[StrictBool] = Field(default=None, alias='regionsCapped')
     regions_found: int = Field(alias='regionsFound')
-    status: Union[Literal['complete', 'truncated', 'resource-limit'], str]
+    status: Union[Literal['complete', 'resource-limit'], str]
   class ScanMatch(_WireModel)
     def __init__(self, /, **data: Any) -> None
     end: int

@@ -1,4 +1,4 @@
-"""Bounded response cache with one in-flight request per Context operation key."""
+"""The response cache and the held connection state of a Context handle."""
 
 from __future__ import annotations
 
@@ -97,3 +97,65 @@ class ResponseCache:
             self._entries.clear()
             if keep is not None and keep_key is not None:
                 self._entries[keep_key] = keep
+
+
+class HeldReads:
+    """Connection state: reads kept with no expiry until the binding's composition moves.
+
+    The Context description and the scheme resource reads live here, apart
+    from the response cache, so clearing the cache leaves them in place. One
+    read is in flight per key; callers that arrive meanwhile share its answer.
+    A read still in flight when :meth:`drop` runs answers its callers but is
+    not kept, so what is held never mixes two compositions.
+    """
+
+    def __init__(self) -> None:
+        self._values: dict[str, object] = {}
+        self._pending: dict[str, _Entry[object]] = {}
+        self._generation = 0
+        self._lock = RLock()
+
+    def get(self, key: str, load: Callable[[], T]) -> T:
+        """Return the held answer for ``key``, reading it once when absent."""
+        with self._lock:
+            if key in self._values:
+                return cast(T, self._values[key])
+            entry = self._pending.get(key)
+            owner = entry is None
+            if entry is None:
+                entry = _Entry[object]()
+                self._pending[key] = entry
+            generation = self._generation
+
+        if not owner:
+            # The owner's read is bounded by the request deadline, so this
+            # wait is too.
+            entry.ready.wait()
+            if entry.error is not None:
+                raise entry.error
+            return cast(T, entry.value)
+
+        try:
+            value = load()
+        except BaseException as exc:
+            with self._lock:
+                entry.error = exc
+                entry.ready.set()
+                if self._pending.get(key) is entry:
+                    del self._pending[key]
+            raise
+        with self._lock:
+            if self._generation == generation:
+                self._values[key] = value
+            entry.value = value
+            entry.ready.set()
+            if self._pending.get(key) is entry:
+                del self._pending[key]
+        return value
+
+    def drop(self) -> None:
+        """Forget every held answer, and keep none of the reads now in flight."""
+        with self._lock:
+            self._values.clear()
+            self._pending.clear()
+            self._generation += 1

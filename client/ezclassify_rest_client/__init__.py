@@ -10,12 +10,17 @@ an overall marking, and checks access. Needs a running EzClassify runtime::
 """
 
 from .client import (
+    BodyLimitError,
     EzClassifyClient,
     EzClassifyClientError,
+    InvalidInputError,
     MalformedResponseError,
     PingResult,
     RequestTimeoutError,
     RestClientCredentials,
+    ServerTimeoutError,
+    ServiceUnavailableError,
+    WorkLimitError,
 )
 from .context import (
     CtxAccess,
@@ -143,6 +148,11 @@ except PackageNotFoundError:
 __all__ = [
     "EzClassifyClient",
     "EzClassifyClientError",
+    "InvalidInputError",
+    "BodyLimitError",
+    "WorkLimitError",
+    "ServiceUnavailableError",
+    "ServerTimeoutError",
     "MalformedResponseError",
     "PingResult",
     "RequestTimeoutError",

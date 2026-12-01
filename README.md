@@ -263,6 +263,22 @@ query parameter or body field the operation does not declare, and `detail`
 names it, such as `query: scheme`. This client sends only what each operation
 declares.
 
+The refusals you are most likely to handle are subclasses of
+`EzClassifyClientError`, so catching the base class still catches them:
+
+- `InvalidInputError`: `400` with code `INVALID_INPUT`, a request the
+  operation cannot take as written.
+- `BodyLimitError`: `413` with code `BODY_LIMIT`, a body larger than the
+  deployment accepts.
+- `WorkLimitError`: `413` with code `WORK_LIMIT`, a call that reached the
+  deployment's work ceiling. It gets no answer rather than a partial one, and
+  `limit` names the limit it reached, such as `input-length` or `sweep`.
+- `ServiceUnavailableError`: `503`, a busy server or a Context source that is
+  briefly unavailable. `retry_after` carries the `Retry-After` wait when one
+  was sent.
+- `ServerTimeoutError`: `504`, the deployment's own time limit for one
+  request, not your client `timeout`.
+
 A success the contract does not allow raises `MalformedResponseError`, a
 subclass of `EzClassifyClientError` whose `path` names the member, such as
 `$.result.errors[0].code`. That covers a body that is not JSON, the wrong shape,
@@ -284,8 +300,9 @@ can stretch one read past the deadline.
 
 Any operation can answer `429` when the rate limiter trips. The exception
 carries the wait the server asked for in `retry_after`, in seconds, from the
-`Retry-After` header and otherwise from the body's `retryAfter`; it is `None`
-on every other error. The client never sleeps or retries by itself. You choose
+`Retry-After` header and otherwise from the body's `retryAfter`. A
+`ServiceUnavailableError` carries the `Retry-After` wait too. It is `None` on
+every other error. The client never sleeps or retries by itself. You choose
 whether to wait and for how long:
 
 ```python
