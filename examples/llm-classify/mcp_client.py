@@ -13,8 +13,13 @@ Environment variables:
                                    one found on PATH)
 
 The child process inherits this environment, so the runtime's own settings
-(EZCLASSIFY_ARTIFACT_DIR, EZCLASSIFY_LICENSE_LOCATION, EZCLASSIFY_BUNDLE_DIR and
-EZCLASSIFY_CALLER_ORGANIZATION_ID) are set the same way.
+(EZCLASSIFY_ARTIFACT_DIR, EZCLASSIFY_LICENSE_LOCATION,
+EZCLASSIFY_TRUST_MANIFEST_FILE, EZCLASSIFY_BUNDLE_DIR,
+EZCLASSIFY_IDENTITY_HASH_KEY, EZCLASSIFY_AUDIT_USER_ID_POINTER,
+EZCLASSIFY_AUDIT_RESOURCE_ID_POINTER and EZCLASSIFY_CALLER_ORGANIZATION_ID) are
+set the same way. With decision audit on, the runtime's default, it refuses to
+start without the two audit pointers and the identity hash key; keep that key
+stable across restarts and back it up.
 """
 
 from __future__ import annotations
