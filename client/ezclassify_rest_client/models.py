@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@a248500c0f9a72b60206176a4493df3d99652237f9b0fbba14151e7cc6e2391c. DO NOT EDIT.
+# Code generated from vendored contracts@3e13b5b74c855af0e12997cd280a3d1721e7d69fbfd3fa37b86426a549de9f94. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -468,10 +468,7 @@ class ValidateResult(_WireModel):
     surface and parts.
     """
     warnings: List[EngineWarning]
-    """Advisories that do not affect `valid`, such as a deprecated concept. On a process
-    result whose fix paths were not all proven, this carries a notice whose `ruleId` is
-    `_fixes_unproven`, as `ProcessResult.proposedFixes` describes.
-    """
+    """Advisories that do not affect `valid`, such as a deprecated concept."""
 
 class ProcessResult(ValidateResult):
     """What process answers: everything validate answers, plus what an author needs to
@@ -505,10 +502,9 @@ class ProcessResult(ValidateResult):
     fix to the whole can mend, so it does not keep a fix from being offered, and it may
     still fail beside the fix.
 
-    Proofs spend what is left of the call's work budget. When a proof runs out of it, or
-    the caller cancels the call, the paths not yet proven are not offered, and
-    `warnings` carries a notice whose `ruleId` is `_fixes_unproven`, so a short list or
-    an empty one is not taken for every fix there is.
+    Proofs spend the call's work budget like the rest of the call. A call that reaches
+    the deployment's work ceiling while proving is refused with `WORK_LIMIT`, never
+    answered with a shorter list.
     """
     renders: Dict[str, Dict[str, Any]]
     """The outputs the request named in `outputs`, one entry each, keyed by output address.
@@ -816,28 +812,24 @@ class ScanLimits(_WireModel):
 
     A scan spends one work budget over a whole document: finding the regions a marking
     could occupy costs against it, and so does reading each one. A document large enough
-    exhausts it, and a document that offers more regions than the scanner will hold is
-    capped. Either way the answer is a shorter list of markings than the document holds,
-    and a shorter list is indistinguishable from a clean one unless the scanner says so.
-    For a scanner whose answer decides how a document is handled, that is the difference
-    between "this document carries no marking" and "this document was not read to the
-    end", so it is reported rather than inferred.
+    exhausts it, and then the answer is a shorter list of markings than the document
+    holds, and a shorter list is indistinguishable from a clean one unless the scanner
+    says so. For a scanner whose answer decides how a document is handled, that is the
+    difference between "this document carries no marking" and "this document was not
+    read to the end", so it is reported rather than inferred.
 
     `complete` means the whole document was offered to recognition. `resource-limit`
     means the budget was spent or the caller aborted, and `limitHit` names which.
-    `truncated` means the region cap was reached with budget to spare. `regionsFound` is
-    how many candidate regions the scan considered, which is the number that makes a
-    zero result legible.
+    `regionsFound` is how many candidate regions the scan considered, which is the
+    number that makes a zero result legible.
     """
 
-    status: Union[Literal['complete', 'truncated', 'resource-limit'], str]
+    status: Union[Literal['complete', 'resource-limit'], str]
     """Whether the document was read to the end, and if not, why not."""
-    limit_hit: Optional[Union[Literal['input-length', 'transitions', 'lookups', 'live-states'], str]] = Field(default=None, alias='limitHit')
+    limit_hit: Optional[Union[Literal['input-length', 'transitions', 'lookups', 'live-states', 'sweep'], str]] = Field(default=None, alias='limitHit')
     """The ceiling that stopped the scan, when one did."""
     regions_found: int = Field(alias='regionsFound')
     """Candidate regions the scan considered."""
-    regions_capped: Optional[StrictBool] = Field(default=None, alias='regionsCapped')
-    """Whether the per-document region cap was reached."""
 
 class UnreadMark(_WireModel):
     """A wrapped mark a scan found but could not read.
@@ -940,7 +932,8 @@ class AccessDecision(_WireModel):
     Returned by `AccessEngineAdapter.check()`. `granted` is `true` only when every
     non-skipped rule granted access. Inspect `rules` to surface per-category denial
     reasons in an authorization UI: each `AccessRuleResult` carries a human-readable
-    `reason` field.
+    `reason` field. A check that reaches its work ceiling is refused rather than
+    answered, so `granted: false` always means a rule denied.
     """
 
     granted: StrictBool
