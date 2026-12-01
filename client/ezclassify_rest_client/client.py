@@ -42,8 +42,12 @@ logger = logging.getLogger(__name__)
 class EzClassifyClientError(Exception):
     """Raised when the EzClassify REST API cannot satisfy a request.
 
-    Every operation can answer 400 or 429, so both reach callers through this
-    one type.
+    Every refusal reaches callers as this type. The refusals a caller is
+    likely to handle on their own raise a subclass: :class:`InvalidInputError`
+    (400 ``INVALID_INPUT``), :class:`BodyLimitError` and
+    :class:`WorkLimitError` (413), :class:`GuideNotFoundError` (404
+    ``guide_not_found``), :class:`ServiceUnavailableError` (503) and
+    :class:`ServerTimeoutError` (504).
 
     Attributes:
         status_code: The HTTP status, or ``0`` when no response arrived.
@@ -57,9 +61,10 @@ class EzClassifyClientError(Exception):
             not one.
         retry_after: Seconds to wait before sending the request again, set on
             a 429 from the ``Retry-After`` header and, when the header is
-            absent or unusable, from the body's ``retryAfter``. ``None`` on
-            every other error. The client never sleeps or retries on its own;
-            waiting is the caller's decision, bounded however it chooses.
+            absent or unusable, from the body's ``retryAfter``, and on a 503
+            from the ``Retry-After`` header alone. ``None`` on every other
+            status. The client never sleeps or retries on its own; waiting is
+            the caller's decision, bounded however it chooses.
     """
 
     def __init__(
@@ -115,6 +120,121 @@ class RequestTimeoutError(EzClassifyClientError, TimeoutError):
     """
 
 
+class InvalidInputError(EzClassifyClientError):
+    """Raised for a 400 with code ``INVALID_INPUT``.
+
+    The server refused the request as written: a field it cannot read, a
+    format, concept or category the scheme does not declare, or a query
+    parameter or body field the operation does not declare. ``detail`` names
+    what was refused, such as ``outputFormat: nope`` or ``query: scheme``.
+    Sending the same request again gets the same answer.
+    """
+
+
+class BodyLimitError(EzClassifyClientError):
+    """Raised for a 413 with code ``BODY_LIMIT``.
+
+    The request body is larger than the deployment accepts in one call. The
+    deployment sets the limit, separately for marking and document
+    operations. Send less, such as a shorter document or fewer entries.
+    """
+
+
+class WorkLimitError(EzClassifyClientError):
+    """Raised for a 413 with code ``WORK_LIMIT``.
+
+    The call reached the deployment's work ceiling before it could produce a
+    complete result, so the server gave no answer rather than a partial one.
+    The same request gets the same answer; send less.
+
+    Attributes:
+        limit: The limit the call reached, read from ``detail`` (written
+            ``workLimit: <limit>``): ``input-length``, ``transitions``,
+            ``lookups``, ``live-states`` or ``sweep``. ``None`` when the
+            server did not name one.
+    """
+
+    def __init__(
+        self,
+        message: str,
+        status_code: int = 413,
+        *,
+        code: str | None = None,
+        detail: str | None = None,
+        payload: Dict[str, Any] | None = None,
+        retry_after: float | None = None,
+    ) -> None:
+        super().__init__(
+            message,
+            status_code,
+            code=code,
+            detail=detail,
+            payload=payload,
+            retry_after=retry_after,
+        )
+        self.limit = _work_limit(detail)
+
+
+class ServiceUnavailableError(EzClassifyClientError):
+    """Raised for a 503.
+
+    The server could not answer right now: it was already handling as many
+    requests as the deployment allows and turned this one away before reading
+    it, or a source the Context resolves from was unavailable. The same
+    request may succeed later. ``retry_after`` carries the ``Retry-After``
+    wait when the server sent one, which it always does when busy. The client
+    never sleeps or retries on its own.
+    """
+
+
+class GuideNotFoundError(EzClassifyClientError):
+    """Raised for a 404 with code ``guide_not_found``.
+
+    The Context holds no guide with the ``guide_id`` the call named, a blank
+    one included. The client sends a guide id as given and leaves this answer
+    to the server. It is about the guide alone: the handle's cached answers
+    stay.
+    """
+
+
+class ServerTimeoutError(EzClassifyClientError):
+    """Raised for a 504.
+
+    The request ran past the deployment's own time limit for one request and
+    the server stopped waiting for its answer. This is the server's limit,
+    not the client's ``timeout``, which raises :class:`RequestTimeoutError`.
+    A request that times out every time is too large for the deployment.
+    """
+
+
+_WORK_LIMIT_DETAIL = re.compile(r"workLimit: (\S+)")
+
+
+def _work_limit(detail: str | None) -> str | None:
+    """Read the limit a ``WORK_LIMIT`` refusal names in its ``detail``."""
+    if detail is None:
+        return None
+    match = _WORK_LIMIT_DETAIL.fullmatch(detail)
+    return match.group(1) if match else None
+
+
+def _error_type(status: int, code: str | None) -> type[EzClassifyClientError]:
+    """Choose the error class for a refusal by its status and ``code``."""
+    if status == 400 and code == "INVALID_INPUT":
+        return InvalidInputError
+    if status == 413 and code == "BODY_LIMIT":
+        return BodyLimitError
+    if status == 413 and code == "WORK_LIMIT":
+        return WorkLimitError
+    if status == 404 and code == "guide_not_found":
+        return GuideNotFoundError
+    if status == 503:
+        return ServiceUnavailableError
+    if status == 504:
+        return ServerTimeoutError
+    return EzClassifyClientError
+
+
 def _transport_error(exc: httpx.RequestError, path: str, timeout: float) -> Exception:
     """Turn an httpx transport failure into the client's own error."""
     if isinstance(exc, httpx.TimeoutException):
@@ -152,16 +272,17 @@ def _seconds(value: Any) -> float | None:
 def _retry_after(
     response: httpx.Response, payload: Dict[str, Any] | None
 ) -> float | None:
-    """Say how long a 429 asks the caller to wait.
+    """Say how long a 429 or a 503 asks the caller to wait.
 
-    The ``Retry-After`` header and the body's ``retryAfter`` carry the same
+    The ``Retry-After`` header and a 429 body's ``retryAfter`` carry the same
     number; the header is preferred because a limiter in front of the server
-    can answer without the JSON body. Any other status carries no wait.
+    can answer without the JSON body. A 503 carries its wait in the header
+    alone. Any other status carries no wait.
     """
-    if response.status_code != 429:
+    if response.status_code not in (429, 503):
         return None
     header = _seconds(response.headers.get("Retry-After"))
-    if header is not None:
+    if header is not None or response.status_code == 503:
         return header
     return _seconds(payload.get("retryAfter")) if payload else None
 
@@ -181,10 +302,12 @@ def _api_error(response: httpx.Response) -> EzClassifyClientError:
     # The payload attribute holds the parsed JSON error object when there is
     # one; an unstructured body is not retained past the excerpt.
     summary = message or _excerpt(response.text)
-    return EzClassifyClientError(
+    code_text = str(code) if code is not None else None
+    error_type = _error_type(response.status_code, code_text)
+    return error_type(
         f"REST API error {response.status_code}: {summary}",
         status_code=response.status_code,
-        code=str(code) if code is not None else None,
+        code=code_text,
         detail=str(detail) if detail is not None else None,
         payload=payload,
         retry_after=_retry_after(response, payload),

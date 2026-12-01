@@ -76,21 +76,18 @@ def corpus() -> WireCorpus:
 
 def test_the_plan_document_is_the_vendored_contract() -> None:
     assert PLANS["planVersion"] == "v1"
-    assert PLANS["knownGaps"] == []
     assert len(PLANS["plans"]) == len(PLAN_BY_ID)
+    items = {item["id"] for item in PLANS["checklist"]}
+    operations = {op["name"] for op in PLANS["operations"]}
+    for gap in PLANS["knownGaps"]:
+        assert gap["checklist"] in items and gap["operation"] in operations, gap
 
 
 def test_only_capabilities_the_schema_allows_are_declared_absent() -> None:
     for name in NOT_APPLICABLE_CAPABILITIES:
         assert PLANS["capabilities"][name].get("notApplicable"), name
     required = set(PLANS["capabilities"]) - set(NOT_APPLICABLE_CAPABILITIES)
-    assert required == {
-        "responseGate",
-        "clock",
-        "scriptedResponses",
-        "quiesce",
-        "schemeResourceOperations",
-    }
+    assert required == {"responseGate", "clock", "scriptedResponses", "quiesce"}
 
 
 @pytest.mark.parametrize("plan_id", DECLARED_ABSENT)
@@ -113,6 +110,10 @@ def test_plans_needing_an_absent_capability_are_justified(plan_id: str) -> None:
         # An unset optional argument is omitted from the body, never sent null.
         # The unsetMember variant of key-canonical-members measures that.
         assert "key-canonical-members" in PLAN_BY_ID
+    if "profileLoad" in needed:
+        # No synchronous adapter, so no load() and no guide-metadata surface.
+        assert not hasattr(EzClassifyContext, "load")
+        assert not any(name == "load" for name in (m.__name__ for m in methods))
 
 
 def _public_operation_owners() -> list[type]:
@@ -140,7 +141,8 @@ def test_plan(
 
     with answered_in_process(replay.handle):
         run.ctx = run.build_client()
-        replay.reset_counts()
+        if not plan["client"].get("countConnect"):
+            replay.reset_counts()
         try:
             run.run()
         finally:
@@ -152,8 +154,8 @@ def test_every_plan_is_accounted_for() -> None:
 
 
 def test_checklist_items_every_executed_plan_leaves_uncovered() -> None:
-    """C07 and C08 are measured by cancellation plans only."""
+    """C07 and C08 are measured by cancellation plans only, C18 by profile loads."""
     executed = [p for p in PLANS["plans"] if p["id"] in RUNNABLE]
     covered = {item for plan in executed for item in plan["covers"]}
     declared = {item["id"] for item in PLANS["checklist"]}
-    assert declared - covered == {"C07", "C08"}
+    assert declared - covered == {"C07", "C08", "C18"}

@@ -115,9 +115,31 @@ usage reporting and is not a credential. A blank or malformed id raises
 
 Failures raise `EzClassifyClientError`, which carries `status_code`, the
 server's stable `code` and `detail`, and the parsed error body in `payload`.
-The server refuses a query parameter or body field an operation does not
-declare with a `400` and code `INVALID_INPUT`, and this client sends only what
-each operation declares.
+The refusals you are most likely to handle have their own subclasses:
+
+| Refusal | Raised as | What to do |
+| --- | --- | --- |
+| `400` with code `INVALID_INPUT` | `InvalidInputError` | Fix the request; `detail` names the field, such as `outputFormat: nope` |
+| `413` with code `BODY_LIMIT` | `BodyLimitError` | Send a smaller body |
+| `413` with code `WORK_LIMIT` | `WorkLimitError` | Send less; `limit` names the work limit reached, such as `input-length` or `sweep` |
+| `404` with code `guide_not_found` | `GuideNotFoundError` | Name a guide the Context holds; a blank id is one it does not |
+| `503` | `ServiceUnavailableError` | Try again later, after `retry_after` seconds when the server sent one |
+| `504` | `ServerTimeoutError` | The deployment's own time limit ran out; try again or send less |
+
+A deployment sets its own body and work limits. A call that reaches the work
+ceiling gets no answer rather than a partial one, and the same request gets the
+same refusal. The server refuses a query parameter or body field an operation
+does not declare with `InvalidInputError`, and this client sends only what each
+operation declares.
+
+```python
+from ezclassify_rest_client import WorkLimitError
+
+try:
+    result = ctx.scheme.validate(marking)
+except WorkLimitError as error:
+    print("too much work for this deployment:", error.limit)
+```
 
 A success the contract does not allow raises `MalformedResponseError`, a
 subclass of `EzClassifyClientError`: a body that is not JSON, is the wrong
@@ -141,57 +163,79 @@ httpx does.
 
 Any operation can answer `429`. The exception then carries `retry_after`, the
 wait in seconds the server asked for, read from the `Retry-After` header and
-otherwise from the body's `retryAfter`. It is `None` on every other error. The
-client never waits or retries on its own; sleep for as long as your application
-allows and send the request again.
+otherwise from the body's `retryAfter`. A `ServiceUnavailableError` carries the
+wait from the `Retry-After` header alone; the server always sends one when it
+is busy. It is `None` on every other error. The client never waits or retries on its own;
+sleep for as long as your application allows and send the request again.
 
 ## Response caching
 
 A Context handle is the only cache between your code and the server, and every
-EzClassify client caches the same operations the same way. These are kept:
-`process`, `validate`, `explain`, `normalize`, `render`, `diff`, `aggregate`,
+EzClassify client caches the same operations the same way. These answers are
+kept: `process`, `validate`, `explain`, `render`, `diff`, `aggregate`,
 `aggregate_assertions`, `apply_preset`, `suggest`, `suggest_for_categories`,
-`scan`, `describe_concept`, and `access.rules`. Everything else reaches the
-server on every call: the scheme resource reads (`summary`, `concepts`,
-`categories`, `formats`, `grammar`, `scopes`, `label_presets`), the view,
-filter, coverage and notice operations, every guide operation, and
-`describe()`.
+`scan`, `describe_concept`, `view` on a scheme and on a guide, `access.rules`
+and `crosswalk.describe`. Access checks, the document audit, access
+requirements and crosswalk translation reach the server on every call, so each
+decision is recorded in the deployment's audit trail; no option changes that.
+`check_coverage`, `notices` and the guide `scan` and `evaluate` reach it on
+every call too.
 
 Every request member is part of the key, so `process` with different `outputs`
 or `suggest_for`, or `validate` given text and given facts, are different
 requests, while the same arguments in another keyword order are one. Concurrent
-identical calls share one HTTP request. A failed request, and a 200 whose body
+identical calls share one HTTP request, and a call that joins one waits no
+longer than that request may run. A failed request, and a 200 whose body
 is missing a member the contract requires, is never kept; the next call asks
 again. Each caller gets its own copy of a shared answer, so changing a result
 you were handed cannot change what another caller, or a later cached read,
 sees.
 
-A concrete Context version is pinned: a published version is immutable, so its
-answers are kept until the handle closes or `ctx.clear_cache()` is called, and
-only the 500-entry LRU bound evicts them. An omitted version and `"latest"` are
-unpinned. Their answers expire after five minutes, two for scans, and an hour
-for concept descriptions and access rules. When a response names a new resolved Context version, the handle drops
-what it held.
+A concrete Context version is pinned: its answers have no expiry. An omitted
+version and `"latest"` are unpinned: answers expire two minutes after they
+arrive for `scan`, an hour for `describe_concept`, `access.rules` and
+`crosswalk.describe`, and five minutes for everything else. Either way the
+handle keeps at most 500 answers and evicts the least recently used. These
+numbers are the same in every EzClassify client and are not configurable.
+
+The Context description and the six scheme resource reads, `summary`,
+`concepts`, `categories`, `formats`, `scopes` and `label_presets`, are held
+apart from those answers. `connect_context` reads the description and nothing
+else, and calling `resolve()` again costs nothing once it is held. Each
+resource is read the first time you ask for it and then held for as long as the
+handle lives. A pinned handle reads it at its own version and asks for no
+description; an unpinned one reads it at the concrete version the held
+description names, reading the description first only when none is held.
+Concurrent first reads of the description, or of one resource, share one
+request.
+
+Every answer the server sends for a resolved Context names the composition
+that produced it: the scheme, its layers, guides, access policy and
+crosswalks, each at its resolved version and content. When an answer, a
+success or an error, names a different composition than the one the handle
+recorded, even one it held before, the handle drops every cached answer, the
+held description and the held resources at once, pinned or not, and reads each
+again when you next need it. The answer that reported the change belongs to
+the new composition, so a successful one is kept; any other answer that was in
+flight across the change reaches its caller and is not kept.
 
 A handle serves one caller. When the server refuses that caller, with a 401 or
 with the constant `{"error": "not_found"}` 404 a deployment running
 authentication answers unauthenticated requests with, the handle drops every
-answer it holds. A 404 about a missing resource leaves them in place. To act as
+cached answer. A 404 about a missing resource, such as `GuideNotFoundError`,
+leaves them in place. A guide id goes to the server exactly as you give it, a
+blank one included, and the server answers an id it does not hold. To act as
 someone else, build a new handle.
 
-Access checks make a server request every time so each decision is recorded in
-the deployment's audit trail. Document audit and access assessment, access
-requirements and crosswalk translation are never cached either, whatever the
-options.
-
-Pass `disable_cache=True` when creating a handle to send every operation to the
-server. `clear_cache()` discards stored operation results without disconnecting.
-Calls are synchronous and cannot be canceled individually.
+`ctx.clear_cache()` drops every cached answer and keeps the held description
+and resources. Pass `disable_cache=True` when creating a handle to send every
+operation to the server; the description and resources are still held. Calls
+are synchronous and cannot be canceled individually.
 
 ## Describing the Context
 
-`ctx.describe()` reads what the bound Context resolves to right now, which is
-the record to keep beside an access decision:
+`ctx.describe()` answers what the bound Context resolves to, which is the
+record to keep beside an access decision:
 
 ```python
 description = ctx.describe()
@@ -204,7 +248,9 @@ It reports the composed scheme with its `layers`, the `guides` in precedence
 order, the `access` policy, the `crosswalks`, and every held scheme with the
 selector that addresses it in `schemes`. Each component carries the version the
 Context declares (`version`, possibly `"latest"`) and the concrete one that
-answered (`resolved_version`). Each call makes one request. `scheme.scopes()`
+answered (`resolved_version`). The handle reads the description when it
+connects and holds it, so `describe()` makes no request of its own until the
+composition moves. `scheme.scopes()`
 returns typed `SchemeScope` entries, each with an `id` and a `label`.
 
 ### Marking in another scheme the Context holds

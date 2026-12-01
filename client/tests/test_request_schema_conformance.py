@@ -487,7 +487,6 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
         "scheme/notices",
         lambda c: c.schemes.get("acme").notices([_LEVEL]),
     ),
-    "scheme.view": ("scheme/view", lambda c: c.schemes.get("acme").view()),
     "scheme.apply-preset": (
         "scheme/apply-preset",
         lambda c: c.schemes.get("acme").apply_preset(
@@ -502,7 +501,6 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
             GuideRuleSelection(guide_id="g1", rule_id="r1")
         ),
     ),
-    "guide.view": ("guide/view", lambda c: c.guide.view(guide_id="g1")),
     "access.check": (
         "access/check",
         lambda c: c.access.check(
@@ -690,6 +688,14 @@ QUERY_CASES: Dict[str, Tuple[str, Callable[[_Harness], Any]]] = {
         lambda h: h.ctx.schemes.get("acme").describe_concept(
             "HIGH", "level", view="default"
         ),
+    ),
+    "scheme.view": (
+        _ROUTE_PREFIX + "scheme/view",
+        lambda h: h.ctx.schemes.get("acme").view(),
+    ),
+    "guide.view": (
+        _ROUTE_PREFIX + "guide/view",
+        lambda h: h.ctx.guide.view(guide_id="g1"),
     ),
     "access.rules": (_ROUTE_PREFIX + "access/rules", lambda h: h.ctx.access.rules()),
     "crosswalk.describe": (

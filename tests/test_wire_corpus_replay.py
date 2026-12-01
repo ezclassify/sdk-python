@@ -141,7 +141,10 @@ def run_case(case: WireCase, replay: Replay, base: str) -> None:
     assert len(received) == 1
     response = received[0]
     assert response.status_code == case.status
-    assert json.loads(response.content) == case.response_body
+    if case.status == 304:
+        assert response.content == b"" and case.response_body is None
+    else:
+        assert json.loads(response.content) == case.response_body
     for name, value in case.response_headers.items():
         assert response.headers[name] == value
 

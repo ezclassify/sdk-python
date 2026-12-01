@@ -6,16 +6,18 @@ port (see ``CACHE-SEMANTICS.md``, "Running the plans"):
 
 * case drivers, which reuse the public drivers of the corpus replay suite;
 * a counting replay transport that matches method, path and canonical body,
-  with the version segment and query order allowed to vary;
+  with query order allowed to vary and the version segment allowed only where
+  the plan contract allows it;
 * one cache-enabled client per plan, built with a static context carrier and
-  connected before counting starts;
+  connected before counting starts, or counted from the build when the plan
+  sets ``countConnect``;
 * a response gate, an observed join of concurrent callers, a clock the cache
   reads, scripted responses derived from recorded bytes, and a quiesce step.
 
 Python's public operations take no cancellation signal, its request types
-cannot carry an explicit null, and it has one method per operation over a
-route and body, so those three capabilities are declared not applicable, with
-the reason the plan schema fixes for each.
+cannot carry an explicit null, and it serves no synchronous adapter, so it
+offers no ``load()``. Those three capabilities are declared not applicable,
+with the reason the plan schema fixes for each.
 """
 
 from __future__ import annotations
@@ -47,12 +49,15 @@ from .wire_drivers import _CARRIER, run_context, wire_value
 CACHE_DIR = Path(__file__).resolve().parents[1] / "vendor/spec/cache/v1"
 BASE_URL = "http://replay.invalid"
 RESOLVED_HEADER = "x-ezclassify-resolved-version"
+COMPOSITION_HEADER = "x-ezclassify-resolved-composition"
+RECORDED_VERSION = "1.0.0"
 STEP_TIMEOUT = 10.0
 
 # Capabilities Python declares absent, with the only reason the schema allows.
 NOT_APPLICABLE_CAPABILITIES = (
     "cancellation",
     "explicitNullMember",
+    "profileLoad",
 )
 
 _VERSION_PLACEHOLDER = "{version}"
@@ -116,22 +121,37 @@ class _Gate:
         self.release = threading.Event()
 
 
-def _normalize(path: str, versions: set[str]) -> str:
-    """Replace the version segment with a placeholder, or insert one if absent.
+_RESOURCE_ROUTES = frozenset(
+    {
+        "scheme",
+        "scheme/concepts",
+        "scheme/categories",
+        "scheme/formats",
+        "scheme/scopes",
+        "scheme/label-presets",
+    }
+)
+_VERSION_SEGMENT = re.compile(r"latest|\d+\.\d+\.\d+\S*")
 
-    A client may carry the binding's version, the resolved version, or no
-    version at all under a token-defaulted binding. The Context list and the
-    version list (four segments or fewer) have none to normalize.
+
+def _split(path: str) -> tuple[list[str], str | None, str] | None:
+    """Split a Context path into its head, version segment and route.
+
+    Returns ``None`` for a path that is not under a Context binding: health,
+    the Context list and the version list.
     """
     parts = path.split("/")
     # ['', 'v1', 'ctx', '<id>', ...]
     if len(parts) < 5 or parts[1:3] != ["v1", "ctx"]:
-        return path
-    if parts[4] in versions or re.fullmatch(r"\d+\.\d+\.\d+\S*", parts[4]):
-        parts[4] = _VERSION_PLACEHOLDER
-    elif parts[4] != "":
-        parts.insert(4, _VERSION_PLACEHOLDER)
-    return "/".join(parts)
+        return None
+    head = parts[:4]
+    if _VERSION_SEGMENT.fullmatch(parts[4]):
+        return head, parts[4], "/".join(parts[5:])
+    return head, None, "/".join(parts[4:])
+
+
+def _placeholder(head: list[str], route: str) -> str:
+    return "/".join(head + [_VERSION_PLACEHOLDER] + ([route] if route else []))
 
 
 class CountingReplay:
@@ -148,10 +168,11 @@ class CountingReplay:
         self.gates: dict[str, _Gate] = {}
         self.malformed: dict[str, list[str]] = {}
         self.denials: Counter[str] = Counter()
+        self.composition: str | None = None
         self.resolved_version: str | None = None
         self.unmatched: list[str] = []
         self._lock = threading.Lock()
-        self._versions: set[str] = set()
+        self._binding: str | None = None
         self._index: dict[tuple[str, str, str], WireCase] = {}
 
     def index(self) -> None:
@@ -167,25 +188,60 @@ class CountingReplay:
             # same requests and answer them differently.
             if case.credential != "context-token":
                 continue
+            # The client never sends a validator; a conditional read belongs
+            # to a transport cache beneath it.
+            if "if-none-match" in case.request_headers:
+                continue
             key = self._case_key(case)
             assert key not in self._index, f"{case.id} duplicates {self._index[key].id}"
             self._index[key] = case
 
     def _case_key(self, case: WireCase) -> tuple[str, str, str]:
-        return self._key(case.method, case.path, case.body, case.has_body)
+        path, _, query = case.path.partition("?")
+        split = _split(path)
+        if split is not None:
+            head, version, route = split
+            assert version == RECORDED_VERSION, f"{case.id} is not recorded at 1.0.0"
+            path = _placeholder(head, route)
+        return self._with_query(case.method, path, query, case.body, case.has_body)
 
-    def _key(
+    @staticmethod
+    def _with_query(
+        method: str, path: str, query: str, body: object, has_body: bool
+    ) -> tuple[str, str, str]:
+        return request_key(
+            method, path + ("?" + query if query else ""), body, has_body
+        )
+
+    def _request_key(
         self, method: str, target: str, body: object, has_body: bool
     ) -> tuple[str, str, str]:
-        path, _, query = target.partition("?")
-        normalized = _normalize(path, self._versions)
-        if query:
-            normalized += "?" + query
-        return request_key(method, normalized, body, has_body)
+        """Key a request, normalizing its version segment only where it may vary.
 
-    def bind(self, versions: set[str]) -> None:
-        """Say which version segments the client under test may send."""
-        self._versions = set(versions)
+        A resource read matches only at the resolved version. Under a
+        token-defaulted binding an operation carries no version segment and
+        the description is read at ``latest``. Any other request may carry
+        the binding's version or the resolved one. A request outside these
+        allowances keeps its raw path and so matches no case.
+        """
+        path, _, query = target.partition("?")
+        split = _split(path)
+        if split is not None:
+            head, version, route = split
+            resolved = self.resolved_version or RECORDED_VERSION
+            if route in _RESOURCE_ROUTES:
+                allowed = version == resolved
+            elif self._binding is None:
+                allowed = version == "latest" if route == "" else version is None
+            else:
+                allowed = version in (self._binding, resolved)
+            if allowed:
+                path = _placeholder(head, route)
+        return self._with_query(method, path, query, body, has_body)
+
+    def bind(self, binding: str | None) -> None:
+        """Say which version the client under test is bound to, if any."""
+        self._binding = binding
         self.index()
 
     def reset_counts(self) -> None:
@@ -194,7 +250,7 @@ class CountingReplay:
     def handle(self, request: httpx.Request) -> httpx.Response:
         has_body = bool(request.content)
         body = json.loads(request.content) if has_body else None
-        key = self._key(
+        key = self._request_key(
             request.method, request.url.raw_path.decode("ascii"), body, has_body
         )
         case = self._index.get(key)
@@ -207,6 +263,7 @@ class CountingReplay:
             )
         carrier = request.headers.get("x-ezclassify-context-token")
         assert carrier == _CARRIER, f"{case.id}: missing Context carrier"
+        assert "if-none-match" not in request.headers, f"{case.id}: sent a validator"
         assert request.headers.get("authorization") is None
         with self._lock:
             self.counts[case.id] += 1
@@ -233,9 +290,12 @@ class CountingReplay:
         if malformed is not None:
             for pointer in malformed:
                 _remove_pointer(body, pointer)
-        if self.resolved_version is not None and not denial:
-            headers[RESOLVED_HEADER] = self.resolved_version
-            _rewrite_resolved(body, self.resolved_version)
+        moved = self.composition is not None and not denial
+        if moved and RESOLVED_HEADER in headers:
+            headers[COMPOSITION_HEADER] = self.composition
+            if self.resolved_version is not None:
+                headers[RESOLVED_HEADER] = self.resolved_version
+                _rewrite_resolved(body, self.resolved_version)
         return httpx.Response(
             source.status,
             content=json.dumps(body).encode(),
@@ -306,9 +366,7 @@ class PlanRun:
         version = {"pinned": "1.0.0", "unpinned": "latest", "token-defaulted": None}[
             binding
         ]
-        # A token-defaulted client has no version of its own, so it asks for the
-        # Context description at ``latest``; operations carry no segment.
-        self.replay.bind({v for v in (version, "1.0.0", "latest") if v})
+        self.replay.bind(version)
         return connect_context(
             BASE_URL,
             context_id=spec.get("context", "ez-full"),
@@ -335,6 +393,10 @@ class PlanRun:
         operation = step["operation"]
         case = self._case(step["case"], step)
         _check_driver(operation, self.routes[operation], case)
+        if operation == "context.describe":
+            # The corpus driver also checks the recorded resolved version,
+            # which a scripted composition move rewrites.
+            return self.ctx.describe()
         return run_context(case, self.ctx)
 
     def _run_call(self, step: dict[str, Any]) -> None:
@@ -373,19 +435,25 @@ class PlanRun:
             return
         assert gate.arrived.wait(STEP_TIMEOUT), f"{case_id}: request never arrived"
         assert self.ctx is not None
-        cache = self.ctx._response_cache
+        ctx = self.ctx
+
+        # A response answer is shared through the cache, connection state
+        # through the held reads; a case belongs to exactly one of them.
+        def waiting() -> int:
+            return ctx._response_cache.waiting() + ctx._held.waiting()
+
         # One caller owns the request; the rest must be seen waiting on it.
         wanted = self.joined[case_id] - 1
         deadline = threading.Event()
         timer = threading.Timer(STEP_TIMEOUT, deadline.set)
         timer.start()
         try:
-            while cache.waiting() < wanted and not deadline.is_set():
+            while waiting() < wanted and not deadline.is_set():
                 deadline.wait(0.005)
         finally:
             timer.cancel()
-        assert cache.waiting() == wanted, (
-            f"{case_id}: {cache.waiting()} callers joined, expected {wanted}"
+        assert waiting() == wanted, (
+            f"{case_id}: {waiting()} callers joined, expected {wanted}"
         )
 
     def _caller(self, name: str, step: dict[str, Any]) -> None:
@@ -432,14 +500,21 @@ class PlanRun:
         elif kind == "denial-404":
             self.replay.denials[step["case"]] += 1
         else:
-            assert kind == "resolved-version"
-            self.replay.resolved_version = step["version"]
+            assert kind == "resolved-composition"
+            self.replay.composition = step["composition"]
+            if "version" in step:
+                self.replay.resolved_version = step["version"]
 
     def _step_quiesce(self, step: dict[str, Any]) -> None:
-        # The Python client holds no connection state and starts no background
-        # work after a response, so there is nothing to wait for. Prove it.
+        # The Python client drops held state on the thread that read the
+        # response, before that call returns, and starts no background work,
+        # so there is nothing to wait for. Prove it.
         for threads in self.threads.values():
             assert not any(t.is_alive() for t in threads)
+
+    def _step_clearCache(self, step: dict[str, Any]) -> None:
+        assert self.ctx is not None
+        self.ctx.clear_cache()
 
     def _step_mutateResult(self, step: dict[str, Any]) -> None:
         _mutate(self.outcomes[step["caller"]].value)
@@ -459,6 +534,16 @@ class PlanRun:
             f"{self.plan['id']}: {step['case']} reached the wire "
             f"{self.replay.counts[step['case']]} times, expected {step['count']}"
         )
+
+    def _step_expectWireTotal(self, step: dict[str, Any]) -> None:
+        total = sum(self.replay.counts.values())
+        assert not self.replay.unmatched, self.replay.unmatched
+        assert total <= step["atMost"], (
+            f"{self.plan['id']}: {total} requests, at most {step['atMost']} allowed: "
+            f"{dict(self.replay.counts)}"
+        )
+        outside = set(self.replay.counts) - set(step["cases"])
+        assert not outside, f"{self.plan['id']}: unexpected requests {sorted(outside)}"
 
     def _step_expectIndependentResults(self, step: dict[str, Any]) -> None:
         case = self.corpus.by_id[self.plan_case(step)]

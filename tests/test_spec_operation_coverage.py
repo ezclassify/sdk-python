@@ -26,6 +26,7 @@ from .openapi_members import vendored_spec
 from .wire_corpus import WireCorpus
 from .wire_drivers import (
     PRIVATE_SEAMS,
+    TRANSPORT_CACHE_READ,
     UNBUILDABLE_REQUEST,
     UNDECLARED_ROUTE,
     UNSENT_OPERATION,
@@ -102,7 +103,12 @@ def test_every_private_seam_is_a_recorded_case_with_a_known_reason(
 ) -> None:
     unknown = sorted(set(PRIVATE_SEAMS) - set(corpus.by_id))
     assert not unknown, f"PRIVATE_SEAMS names cases the corpus does not hold: {unknown}"
-    reasons = {UNBUILDABLE_REQUEST, UNDECLARED_ROUTE, UNSENT_OPERATION}
+    reasons = {
+        UNBUILDABLE_REQUEST,
+        UNDECLARED_ROUTE,
+        UNSENT_OPERATION,
+        TRANSPORT_CACHE_READ,
+    }
     stray = sorted(c for c, reason in PRIVATE_SEAMS.items() if reason not in reasons)
     assert not stray, f"cases filed under an unnamed reason: {stray}"
 
@@ -117,6 +123,11 @@ def test_each_private_seam_is_one_no_public_method_can_send(
     if reason is UNDECLARED_ROUTE:
         assert case.operation_id is None, (
             f"{case_id} is filed as an undeclared route but records {case.operation_id}"
+        )
+    elif reason is TRANSPORT_CACHE_READ:
+        assert case.status == 304 and "if-none-match" in case.request_headers, (
+            f"{case_id} is filed as a transport cache read but is not a "
+            "conditional read answered 304"
         )
     elif reason is UNSENT_OPERATION:
         assert case.operation_id in NOT_SENT, (

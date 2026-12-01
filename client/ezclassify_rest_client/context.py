@@ -18,13 +18,14 @@ from __future__ import annotations
 
 import copy
 import json
+import threading
 from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, overload
 from urllib.parse import quote
 
 import httpx
 
 from ._deadline import deadline_transport, request_deadline, require_timeout
-from ._response_cache import ResponseCache
+from ._response_cache import HeldReads, ResponseCache, Ticket
 from .client import (
     MalformedResponseError,
     RestClientCredentials,
@@ -74,6 +75,7 @@ from .models import (
 )
 
 _RESOLVED_VERSION_HEADER = "X-EzClassify-Resolved-Version"
+_RESOLVED_COMPOSITION_HEADER = "X-EzClassify-Resolved-Composition"
 
 # The operations whose answers the response cache keeps. explain posts the
 # same body process does, to its own route, so the two never share an entry.
@@ -94,7 +96,13 @@ _CACHED_POSTS = frozenset(
     }
 )
 _CACHED_GETS = frozenset(
-    {"scheme/describe-concept", "access/rules", "crosswalk/describe"}
+    {
+        "scheme/describe-concept",
+        "access/rules",
+        "crosswalk/describe",
+        "scheme/view",
+        "guide/view",
+    }
 )
 
 # A response check the result model cannot express, given the decoded body
@@ -186,7 +194,9 @@ def connect_context(
     version such as ``"1.0.0"`` pins the binding. Whichever version the server
     resolves is read from the ``X-EzClassify-Resolved-Version`` response
     header and exposed via :attr:`EzClassifyContext.resolved_version`. This
-    call checks the binding against the Context description before returning.
+    call reads the Context description, and nothing else, before returning;
+    the handle holds it, so :meth:`EzClassifyContext.describe` costs no
+    further request.
 
     Access decisions are never cached: every call reaches the server, so the
     deployment records each audit decision.
@@ -241,12 +251,35 @@ class EzClassifyContext:
     holds, by key. The context is synchronous and safe to use as a context
     manager.
 
-    A concrete ``context_version`` pins the binding: a published Context
-    version is immutable, so its answers are kept until the handle closes or
-    :meth:`clear_cache`. An omitted version, where the server chooses (the
-    context token's default, or the newest published), and ``"latest"`` are
-    unpinned: answers expire, and a response naming another resolved version
-    drops them.
+    A concrete ``context_version`` pins the binding: operation answers are
+    kept until the handle closes, :meth:`clear_cache` runs, or the composition
+    moves. An omitted version, where the server chooses (the context token's
+    default, or the newest published), and ``"latest"`` are unpinned: answers
+    expire after a fixed time, two minutes for ``scan``, an hour for
+    ``describe_concept``, the access rules and the crosswalk inventory, and
+    five minutes for every other cached operation. At most 500 answers are
+    kept; none of these numbers is configurable.
+
+    Access decisions, the document audit, the access requirements and
+    translations always reach the server. So do ``check_coverage``,
+    ``notices`` and the guide ``scan`` and ``evaluate``.
+
+    The Context description and the six scheme resource reads (``summary``,
+    ``concepts``, ``categories``, ``formats``, ``scopes`` and
+    ``label_presets``) are connection state: each is read the first time it is
+    needed and then held, with no expiry, and :meth:`clear_cache` leaves them
+    alone. Concurrent first reads of one share a request. A resource is read
+    at a concrete version, never at ``latest``: a pinned binding's own, with
+    no description request, or else the one the held description names.
+
+    Every response the server sends once it has resolved the Context names
+    the composition that answered it, in ``X-EzClassify-Resolved-Composition``.
+    When an answer, a success or an error, names a composition other than the
+    one the handle recorded, even one it held before, the handle drops its
+    cached answers, the held description and the held resources at once,
+    pinned or not, and reads them again when next needed. A successful answer
+    that reported the move is kept under the new composition; no other answer
+    in flight across the move is kept.
 
     Every operation raises :class:`MalformedResponseError` for a success the
     contract does not allow, :class:`EzClassifyClientError` for a refusal or a
@@ -257,8 +290,8 @@ class EzClassifyContext:
     start to finish, the whole response body included. A request that runs
     out raises :class:`RequestTimeoutError`, an :class:`EzClassifyClientError`.
     A call answered from the cache makes no request; one that joins a request
-    already in flight for the same answer waits only as long as that request
-    may run.
+    already in flight for the same answer, or the same held read, waits no
+    longer than ``timeout``.
 
     Raises:
         TypeError: ``timeout`` is not a number.
@@ -315,8 +348,11 @@ class EzClassifyContext:
             transport=deadline_transport(self._base),
         )
         self._response_cache = ResponseCache()
+        self._held = HeldReads()
         self._disable_cache = disable_cache
         self._resolved_version: Optional[str] = None
+        self._composition: Optional[str] = None
+        self._composition_lock = threading.Lock()
         self.scheme = CtxScheme(self)
         self.schemes = CtxSchemes(self)
         self.guide = CtxGuide(self)
@@ -351,11 +387,18 @@ class EzClassifyContext:
         return self._resolved_version
 
     def clear_cache(self) -> None:
-        """Discard cached operation responses without dropping the Context binding."""
+        """Discard cached operation answers.
+
+        The held Context description and scheme resources are connection
+        state and stay; they go only when the composition moves or the
+        handle closes.
+        """
         self._response_cache.clear()
 
     def resolve(self) -> None:
-        """Check the binding against the Context description and capture its resolved version.
+        """Read the Context description, unless the handle already holds it.
+
+        Once it is held this costs no request, however often it is called.
 
         Raises:
             MalformedResponseError: The description is not the one the
@@ -366,7 +409,7 @@ class EzClassifyContext:
         self.describe()
 
     def describe(self) -> ContextDescription:
-        """Describe what the bound Context resolves to right now.
+        """Describe what the bound Context resolves to.
 
         This is the record an audit trail keeps beside a decision: the
         composed scheme with the layers stacked on it, the guides in
@@ -376,9 +419,11 @@ class EzClassifyContext:
         that answered (``resolved_version``). ``schemes`` lists every scheme
         the Context holds with the selector that addresses it.
 
-        Every call makes one request, so the answer is current. It is not
-        kept in the response cache, and :meth:`clear_cache` has nothing to
-        drop for it. Hold the result when you need it again.
+        The first call, which :func:`connect_context` makes, reads it; the
+        handle then holds it as connection state, so later calls cost no
+        request. :meth:`clear_cache` leaves it in place. When an answer names
+        a different composition, the handle drops it and the next call reads
+        it again.
 
         Returns:
             The typed description. ``guides`` and ``crosswalks`` are empty
@@ -390,14 +435,76 @@ class EzClassifyContext:
             EzClassifyClientError: The server refused the request or could not
                 be reached. A 429 carries ``retry_after``.
         """
-        return self._get("", ContextDescription)
+        return self._held_read("", None, ContextDescription)
+
+    def _held_read(
+        self,
+        op: str,
+        params: Dict[str, Any] | None,
+        model: type[_Model],
+    ) -> _Model:
+        """Read the description or a scheme resource through the held state.
+
+        The answer is decoded and checked inside the read, so a malformed one
+        raises and is never held. Each caller decodes its own copy.
+        """
+        raw = self._held_raw(
+            op,
+            params,
+            lambda raw, status: _decode_model(model, raw, self._describe(op), status),
+        )
+        return model.from_dict(self._independent(raw))
+
+    def _held_list(
+        self, op: str, params: Dict[str, Any] | None, model: type[_Model]
+    ) -> List[_Model]:
+        """Read a scheme resource that answers a JSON array of ``model``."""
+        raw = self._held_raw(
+            op,
+            params,
+            lambda raw, status: _decode_models(model, raw, self._describe(op), status),
+        )
+        return [model.from_dict(item) for item in self._independent(raw)]
+
+    def _held_raw(
+        self,
+        op: str,
+        params: Dict[str, Any] | None,
+        check: Callable[[Any, int], object],
+    ) -> Any:
+        key = json.dumps([op, params], sort_keys=True, separators=(",", ":"))
+        # The version is settled before the shared read starts, so that read
+        # is one request and a caller joining it waits no longer than one
+        # request may run.
+        version = None if op == "" else self._resource_version()
+
+        def read(ticket: Ticket) -> Any:
+            raw, status = self._send(
+                "GET", op, params=params, version=version, held=ticket
+            )
+            check(raw, status)
+            return raw
+
+        return self._held.get(key, read, self._timeout)
+
+    def _resource_version(self) -> str:
+        """The concrete version a scheme resource is read at.
+
+        A pinned binding names it, and the read asks for no description.
+        Otherwise it is the version the held description names, so a
+        resource is never read at ``latest``, and the description is read
+        first only when the handle does not hold it.
+        """
+        if self._pinned and self._version is not None:
+            return self._version
+        return self.describe().version
 
     @property
     def _pinned(self) -> bool:
         """Whether the binding names a published, immutable Context version."""
         return self._version is not None and self._version != "latest"
 
-    def _op_path(self, op: str) -> str:
+    def _op_path(self, op: str, version: str | None = None) -> str:
         """Build the request path for an operation, or for the Context itself.
 
         A binding with no version sends no version segment, so the server
@@ -405,9 +512,12 @@ class EzClassifyContext:
         The Context description is the exception: without a version segment
         that URL lists the Context's versions instead, so the description is
         asked for at ``latest``, which the server resolves the same way.
+        ``version`` overrides the binding's, for a scheme resource read at
+        the concrete version.
         """
         base = f"/v1/ctx/{quote(self._context_id, safe='')}"
-        version = self._version
+        if version is None:
+            version = self._version
         if version is None and not op:
             version = "latest"
         if version is not None:
@@ -418,15 +528,37 @@ class EzClassifyContext:
         """Name an operation for error messages: context id plus operation path."""
         return f"context {self._context_id} operation {op or 'describe'}"
 
-    def _capture(self, response: httpx.Response, keep_key: str | None = None) -> None:
+    def _capture(
+        self,
+        response: httpx.Response,
+        cached: Ticket | None = None,
+        held: Ticket | None = None,
+    ) -> None:
+        """Record what a response says about the binding, success or error.
+
+        Any composition other than the recorded one moves the binding, even
+        one it held before: every cached answer and the held state go at once
+        and a new generation starts. The answer that reported the move
+        belongs to the new composition, so its pending read, ``cached`` or
+        ``held``, is adopted into that generation; nothing else in flight is
+        kept. A response without the header, such as a refusal sent before
+        the Context resolved, says nothing about the composition and changes
+        nothing.
+        """
         resolved = response.headers.get(_RESOLVED_VERSION_HEADER)
         if resolved:
-            if (
-                self._resolved_version is not None
-                and resolved != self._resolved_version
-            ):
-                self._response_cache.clear(keep_key)
             self._resolved_version = resolved
+        composition = response.headers.get(_RESOLVED_COMPOSITION_HEADER)
+        if not composition:
+            return
+        # The record and the drop happen together, so two answers naming two
+        # compositions cannot interleave their moves.
+        with self._composition_lock:
+            moved = self._composition is not None and composition != self._composition
+            self._composition = composition
+            if moved:
+                self._response_cache.clear(adopt=cached)
+                self._held.drop(adopt=held)
 
     def _cache_ttl(self, op: str) -> float:
         """Say how long an answer stays valid: forever when pinned, else an hour at most."""
@@ -489,17 +621,6 @@ class EzClassifyContext:
         """Read one Context resource and decode it, through the cache when cached."""
         return self._operation("GET", op, model, params=params)
 
-    def _get_list(
-        self, op: str, model: type[_Model], params: Dict[str, Any] | None = None
-    ) -> List[_Model]:
-        """Read a Context resource that answers a JSON array of ``model``.
-
-        None of these is cached: the scheme resources are read once by a
-        caller that builds a picker or a form, and kept there.
-        """
-        raw, status = self._send("GET", op, params=params)
-        return _decode_models(model, raw, self._describe(op), status)
-
     def _operation(
         self,
         method: str,
@@ -510,9 +631,9 @@ class EzClassifyContext:
         params: Dict[str, Any] | None = None,
         check: _Check | None = None,
     ) -> _Model:
-        def read(cache_key: str | None) -> Tuple[Dict[str, Any], _Model]:
+        def read(ticket: Ticket | None) -> Tuple[Dict[str, Any], _Model]:
             raw, status = self._send(
-                method, op, body=body, params=params, cache_key=cache_key
+                method, op, body=body, params=params, cached=ticket
             )
             decoded = _decode_model(model, raw, self._describe(op), status)
             if check is not None:
@@ -524,7 +645,9 @@ class EzClassifyContext:
         key = self._cache_key(method, op, body, params)
         # The cache keeps only an answer that decoded, so a malformed one
         # raises for this caller and the next one asks the server again.
-        held = self._response_cache.get(key, self._cache_ttl(op), lambda: read(key)[0])
+        held = self._response_cache.get(
+            key, self._cache_ttl(op), lambda ticket: read(ticket)[0], self._timeout
+        )
         return model.from_dict(self._independent(held))
 
     @staticmethod
@@ -545,17 +668,23 @@ class EzClassifyContext:
         *,
         body: Dict[str, Any] | None = None,
         params: Dict[str, Any] | None = None,
-        cache_key: str | None = None,
+        cached: Ticket | None = None,
+        held: Ticket | None = None,
+        version: str | None = None,
     ) -> Tuple[Any, int]:
-        """Send one request and return its decoded JSON body and status."""
-        path = self._op_path(op)
+        """Send one request and return its decoded JSON body and status.
+
+        ``cached`` or ``held`` is the pending read this request answers, which
+        a composition move the response reports adopts.
+        """
+        path = self._op_path(op, version)
         try:
             with request_deadline(self._timeout):
                 if method == "POST":
                     response = self._client.post(path, json=body, params=params)
                 else:
                     response = self._client.get(path, params=params)
-            self._capture(response, cache_key)
+            self._capture(response, cached, held)
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             if _refuses_the_caller(exc.response):
@@ -568,6 +697,7 @@ class EzClassifyContext:
     def close(self) -> None:
         """Close the underlying httpx client and release connections."""
         self._response_cache.clear()
+        self._held.drop()
         self._client.close()
 
     def __enter__(self) -> "EzClassifyContext":
@@ -616,8 +746,11 @@ class CtxScheme:
     ) -> _Model:
         return self._ctx._get(op, model, self._query(params))
 
-    def _get_list(self, op: str, model: type[_Model]) -> List[_Model]:
-        return self._ctx._get_list(op, model, self._query())
+    def _resource(self, op: str, model: type[_Model]) -> _Model:
+        return self._ctx._held_read(op, self._query(), model)
+
+    def _resource_list(self, op: str, model: type[_Model]) -> List[_Model]:
+        return self._ctx._held_list(op, self._query(), model)
 
     def process(
         self,
@@ -1260,8 +1393,12 @@ class CtxScheme:
         )
 
     def view(self) -> ContextSchemeViewResult:
-        """Build a render-ready structural view of the context's composed scheme."""
-        return self._post("scheme/view", {}, ContextSchemeViewResult)
+        """Build a render-ready structural view of this view's composed scheme.
+
+        Its categories, concepts and the structure a picker renders. The
+        answer goes through the response cache like :meth:`describe_concept`.
+        """
+        return self._get("scheme/view", ContextSchemeViewResult)
 
     # ---- Scheme resources ---------------------------------------------------
     #
@@ -1298,7 +1435,7 @@ class CtxScheme:
             EzClassifyClientError: The server returned a non-2xx response or
                 the connection failed. A 429 carries ``retry_after``.
         """
-        return self._get("scheme", SchemeSummary)
+        return self._resource("scheme", SchemeSummary)
 
     def concepts(self) -> List[ConceptView]:
         """List every concept of the composed scheme.
@@ -1313,7 +1450,7 @@ class CtxScheme:
             EzClassifyClientError: The server returned a non-2xx response or
                 the connection failed. A 429 carries ``retry_after``.
         """
-        return self._get_list("scheme/concepts", ConceptView)
+        return self._resource_list("scheme/concepts", ConceptView)
 
     def categories(self) -> List[CategoryView]:
         """List every category of the composed scheme, in declared order.
@@ -1328,7 +1465,7 @@ class CtxScheme:
             EzClassifyClientError: The server returned a non-2xx response or
                 the connection failed. A 429 carries ``retry_after``.
         """
-        return self._get_list("scheme/categories", CategoryView)
+        return self._resource_list("scheme/categories", CategoryView)
 
     def formats(self) -> List[FormatView]:
         """List the formats the composed scheme writes.
@@ -1344,7 +1481,7 @@ class CtxScheme:
             EzClassifyClientError: The server returned a non-2xx response or
                 the connection failed. A 429 carries ``retry_after``.
         """
-        return self._get_list("scheme/formats", FormatView)
+        return self._resource_list("scheme/formats", FormatView)
 
     def scopes(self) -> List[SchemeScope]:
         """List the composed scheme's scope definitions, in declaration order.
@@ -1361,7 +1498,7 @@ class CtxScheme:
             EzClassifyClientError: The server returned a non-2xx response or
                 the connection failed. A 429 carries ``retry_after``.
         """
-        return self._get_list("scheme/scopes", SchemeScope)
+        return self._resource_list("scheme/scopes", SchemeScope)
 
     def label_presets(self) -> List[LabelPresetView]:
         """List the label presets of this view's scheme.
@@ -1380,7 +1517,7 @@ class CtxScheme:
             EzClassifyClientError: The server returned a non-2xx response or
                 the connection failed. A 429 carries ``retry_after``.
         """
-        return self._get_list("scheme/label-presets", LabelPresetView)
+        return self._resource_list("scheme/label-presets", LabelPresetView)
 
     def apply_preset(
         self, preset_id: str, *, output_format: str | None = None
@@ -1472,14 +1609,22 @@ class CtxGuide:
         self._ctx = ctx
 
     def scan(self, text: str, guide_id: Optional[str] = None) -> ContextGuideScanResult:
-        """Scan free text for guide rule matches, optionally narrowed to one guide."""
+        """Scan free text for guide rule matches, optionally narrowed to one guide.
+
+        ``guide_id`` goes out as given. A guide the Context does not hold, a
+        blank one included, raises :class:`GuideNotFoundError`.
+        """
         body: Dict[str, Any] = {"text": text}
         if guide_id is not None:
             body["guideId"] = guide_id
         return self._ctx._post("guide/scan", body, ContextGuideScanResult)
 
     def evaluate(self, guide_id: str, *rule_ids: str) -> ContextGuideEvaluationResult:
-        """Evaluate a guide with the given rule selection."""
+        """Evaluate a guide with the given rule selection.
+
+        ``guide_id`` goes out as given. A guide the Context does not hold, a
+        blank one included, raises :class:`GuideNotFoundError`.
+        """
         return self._ctx._post(
             "guide/evaluate",
             {"guideId": guide_id, "selectedRuleIds": list(rule_ids)},
@@ -1496,26 +1641,31 @@ class CtxGuide:
         rules selected from it, with its own dependencies and overrides, and
         the outcomes are rolled up per target scheme.
 
-        Raises:
-            ValueError: A selection's ``guide_id`` or ``rule_id`` was blank.
+        Each ``guide_id`` and ``rule_id`` goes out as given. A guide the
+        Context does not hold, a blank one included, raises
+        :class:`GuideNotFoundError`.
         """
-        wire: List[Dict[str, str]] = []
-        for selection in selections:
-            if not selection.guide_id or not selection.guide_id.strip():
-                raise ValueError("guide_id must not be blank or empty")
-            if not selection.rule_id or not selection.rule_id.strip():
-                raise ValueError("rule_id must not be blank or empty")
-            wire.append({"guideId": selection.guide_id, "ruleId": selection.rule_id})
+        wire = [
+            {"guideId": selection.guide_id, "ruleId": selection.rule_id}
+            for selection in selections
+        ]
         return self._ctx._post(
             "guide/evaluate", {"selections": wire}, ContextGuideEvaluationResult
         )
 
     def view(self, guide_id: Optional[str] = None) -> ContextGuideViewResult:
-        """Build a render-ready structural view of a guide (defaults to the first)."""
-        body: Dict[str, Any] = {}
-        if guide_id is not None:
-            body["guideId"] = guide_id
-        return self._ctx._post("guide/view", body, ContextGuideViewResult)
+        """Build a render-ready structural view of a guide.
+
+        Args:
+            guide_id: The guide to view, sent as ``?guideId=`` exactly as
+                given. Omitted, the Context's first guide. A guide the Context
+                does not hold, a blank one included, raises
+                :class:`GuideNotFoundError`, which leaves the cache in place.
+
+        The answer goes through the response cache, keyed by guide.
+        """
+        params = None if guide_id is None else {"guideId": guide_id}
+        return self._ctx._get("guide/view", ContextGuideViewResult, params)
 
 
 class CtxAccess:
