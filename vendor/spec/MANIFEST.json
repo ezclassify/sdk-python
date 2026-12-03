@@ -23,7 +23,7 @@
         },
         {
           "path": "tools/requirements-regen.txt",
-          "sha256": "0969da99a0bc2a1b71ed50584560f4588a37567ac63af3ddbaf3c4617ca5621a"
+          "sha256": "8cf04410ca32a20bd528ab5e2a57113dcfd839b433ddd88ecc949cdd483c66bf"
         }
       ],
       "note": "sha256 is of scripts/gen.mjs; additionalInputs pins its Python implementation and native regeneration dependency requirements",
