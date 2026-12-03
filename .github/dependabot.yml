@@ -3,28 +3,29 @@
 
 version: 2
 
+multi-ecosystem-groups:
+  routine:
+    schedule:
+      interval: cron
+      cronjob: '17 3 * * *'
+      timezone: America/New_York
+    open-pull-requests-limit: 1
+
 updates:
   - package-ecosystem: pip
     directories:
       - /
       - /client
       - /examples/llm-classify
-    schedule:
-      interval: cron
-      cronjob: '17 3 * * *'
-      timezone: America/New_York
+    patterns: ['*']
+    multi-ecosystem-group: routine
+    # Updates to this file also require the spec provenance writer.
+    exclude-paths: ['tools/requirements-regen.txt']
     cooldown:
       # check_dependency_age.py refuses any third-party upload younger than
       # seven days; without a matching cooldown Dependabot opens a bump that
       # fails its own quarantine gate.
       default-days: 7
-    groups:
-      pip-production:
-        dependency-type: production
-        update-types: [minor, patch]
-      pip-development:
-        dependency-type: development
-        update-types: [minor, patch]
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
@@ -35,20 +36,13 @@ updates:
         update-types:
           - version-update:semver-minor
           - version-update:semver-patch
-    open-pull-requests-limit: 1
 
   - package-ecosystem: github-actions
     directory: /
-    schedule:
-      interval: cron
-      cronjob: '17 3 * * *'
-      timezone: America/New_York
+    patterns: ['*']
+    multi-ecosystem-group: routine
     cooldown:
       default-days: 7
-    groups:
-      github-actions:
-        patterns: ["*"]
-        update-types: [minor, patch]
     labels: [dependencies, ci]
     ignore:
       - dependency-name: '*'
@@ -58,4 +52,3 @@ updates:
         update-types:
           - version-update:semver-minor
           - version-update:semver-patch
-    open-pull-requests-limit: 1
