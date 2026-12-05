@@ -15,7 +15,7 @@
       "binary": "node",
       "script": "scripts/gen.mjs",
       "version": "node",
-      "sha256": "1a1157ef32f360409b78cdab23ff57fb013fb5bd96d3cf25639fbb7623dd501d",
+      "sha256": "712dd2814133b664aa534d9d68e8ae0182828005b8359f69a0854c5ee7e938b4",
       "additionalInputs": [
         {
           "path": "scripts/gen_models.py",
