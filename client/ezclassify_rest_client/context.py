@@ -1900,7 +1900,12 @@ class CtxDocument:
                 detail ``unknown-finding``, ``invalid-document-date``,
                 ``invalid-actor`` or ``invalid-reason``), or could not be reached.
             RequestTimeoutError: No answer arrived within the client's ``timeout``.
+            TypeError: ``actor`` or ``determination`` is ``None``.
         """
+        if actor is None:
+            raise TypeError("decide() missing required argument: 'actor'")
+        if determination is None:
+            raise TypeError("decide() missing required argument: 'determination'")
         body = self._body(
             text, guide_determinations, response_profile, document_date, actor
         )

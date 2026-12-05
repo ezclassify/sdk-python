@@ -499,6 +499,18 @@ def test_decide_sends_inputs_as_given_and_surfaces_the_runtimes_refusal(
 
 
 @respx.mock
+@pytest.mark.parametrize("missing", ["actor", "determination"])
+def test_decide_requires_an_actor_and_a_determination(missing: str) -> None:
+    arguments: dict = {
+        "actor": {"id": "a", "name": "A"},
+        "determination": {"findingId": "finding:1", "decision": "accepted"},
+    }
+    arguments[missing] = None
+    with _connect() as ctx, pytest.raises(TypeError, match=missing):
+        ctx.document.decide("text", **arguments)
+
+
+@respx.mock
 def test_decide_is_never_cached() -> None:
     route = respx.post(f"{ROOT}/document/decision").mock(
         return_value=httpx.Response(200, json=_decision_answer(), headers=HEADERS)

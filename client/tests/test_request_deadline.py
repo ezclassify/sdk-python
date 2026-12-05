@@ -105,6 +105,26 @@ def drain_slowly(conn: socket.socket, request: bytes, stop: threading.Event) -> 
         time.sleep(TRICKLE_EVERY)
 
 
+def close_mid_response(
+    conn: socket.socket, request: bytes, stop: threading.Event
+) -> None:
+    """Promise a body, send part of it, and hang up."""
+    conn.sendall(
+        b"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\n"
+        b"Content-Length: 4096\r\n\r\n" + b'{"result": '
+    )
+
+
+def describe_then_close_mid_response(
+    conn: socket.socket, request: bytes, stop: threading.Event
+) -> None:
+    """Answer the Context description, then hang up in every operation's answer."""
+    if request.startswith(b"GET "):
+        _answer(conn, _DESCRIPTION)
+    else:
+        close_mid_response(conn, request, stop)
+
+
 def describe_then_trickle(
     conn: socket.socket, request: bytes, stop: threading.Event
 ) -> None:
@@ -255,6 +275,21 @@ class TestTheDeadlineCoversTheWholeExchange:
                     )
                 )
             )
+
+    def test_a_decision_is_not_sent_again_after_the_answer_fails_mid_response(
+        self, serve
+    ):
+        server = serve(describe_then_close_mid_response)
+        with connect_context(
+            server.url, context_id="ctx", context_version="1.0.0", timeout=BUDGET
+        ) as ctx:
+            with pytest.raises(EzClassifyClientError):
+                ctx.document.decide(
+                    "text",
+                    actor={"id": "a", "name": "A"},
+                    determination={"findingId": "f", "decision": "accepted"},
+                )
+        assert sum(r.startswith(b"POST ") for r in server.requests) == 1
 
     def test_a_request_the_server_drains_slowly_times_out_within_the_budget(
         self, serve

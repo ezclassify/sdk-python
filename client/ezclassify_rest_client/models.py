@@ -1985,7 +1985,7 @@ class GuideNomination(_WireModel):
     proposed_rendered: str = Field(alias='proposedRendered')
     """What the rule's outcome reads as in the scheme, for display."""
 
-class GuideFindingDetermination(_WireModel):
+class GuideFindingDetermination(_ClosedOnConstruction):
     """Records an explicit analyst decision about one lexical nomination."""
 
     finding_id: str = Field(alias='findingId')

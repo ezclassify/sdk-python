@@ -3106,6 +3106,30 @@ class TestDocument:
 
 class TestErrors:
     @respx.mock
+    def test_decision_error_preserves_public_code_detail_and_message(self):
+        _describe_route()
+        respx.post(_ctx_url("document/decision")).mock(
+            return_value=httpx.Response(
+                400,
+                json={
+                    "error": "The finding is not in the submitted document.",
+                    "code": "INVALID_INPUT",
+                    "detail": "unknown-finding",
+                },
+            )
+        )
+        ctx = connect_context(_BASE, context_id=_CTX, context_version=_VER)
+        with pytest.raises(EzClassifyClientError) as exc_info:
+            ctx.document.decide(
+                "HIGH",
+                actor={"id": "a", "name": "A"},
+                determination={"findingId": "finding:9", "decision": "accepted"},
+            )
+        assert exc_info.value.code == "INVALID_INPUT"
+        assert exc_info.value.detail == "unknown-finding"
+        assert "The finding is not in the submitted document" in str(exc_info.value)
+
+    @respx.mock
     def test_op_propagates_server_error(self):
         _describe_route()
         respx.post(_ctx_url("scheme/process")).mock(
