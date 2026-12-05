@@ -9,11 +9,19 @@ import pytest
 import respx
 from pydantic import ValidationError
 
-from ezclassify_rest_client import EzClassifyClientError, connect_context
+from ezclassify_rest_client import (
+    EzClassifyClientError,
+    InvalidInputError,
+    MalformedResponseError,
+    connect_context,
+)
 from ezclassify_rest_client import (
     ContextDocumentAuditResult,
+    ContextDocumentDecisionResult,
     ContextAccessDecisionResult,
+    GuideActor,
     GuideDeterminationInput,
+    GuideFindingDetermination,
 )
 
 BASE = "http://localhost:9999"
@@ -53,6 +61,12 @@ def _audit() -> dict:
         "markingRequirements": {"whole": False, "part": False},
         "guideAssessment": {
             "status": "pending-determination",
+            "guides": [
+                {
+                    "guide": {"kind": "guide", "id": "g", "version": "1.0.0"},
+                    "name": "Guide",
+                }
+            ],
             "nominationCount": 1,
             "unresolvedCount": 1,
             "acceptedCount": 0,
@@ -123,28 +137,6 @@ def test_audit_returns_typed_envelope_and_preserves_omissions() -> None:
     assert body["guideDeterminations"]["manualSelections"] == []
 
 
-@respx.mock
-def test_structured_stale_error_is_available_without_message_parsing() -> None:
-    respx.post(f"{ROOT}/document/audit").mock(
-        return_value=httpx.Response(
-            409,
-            json={
-                "code": "INVALID_INPUT",
-                "detail": "stale-guide-determination",
-                "error": "The determination is stale.",
-            },
-        )
-    )
-    with _connect() as ctx, pytest.raises(EzClassifyClientError) as caught:
-        ctx.document.audit("record")
-
-    assert caught.value.status_code == 409
-    assert caught.value.code == "INVALID_INPUT"
-    assert caught.value.detail == "stale-guide-determination"
-    assert caught.value.payload is not None
-    assert str(caught.value).endswith("The determination is stale.")
-
-
 def _rule() -> dict:
     return {
         "artifact": {
@@ -180,11 +172,14 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
         "nominations": [
             {
                 "findingId": "finding:1",
-                "documentDigest": "sha256:document",
                 "origin": "lexical",
                 "rule": _rule(),
+                "ruleName": "High data",
+                "reference": "4.2",
+                "passage": {"start": 0, "end": 9, "offsetEncoding": "utf-8-bytes"},
                 "evidence": [_evidence()],
                 "proposedAssertions": [{"categoryId": "level", "conceptId": "HIGH"}],
+                "proposedRendered": "HIGH",
                 "rationale": "Keyword match.",
             }
         ],
@@ -260,6 +255,9 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
         }
     ).result
     assert nomination.evidence[0].rule.rule_digest == "sha256:rule"
+    assert nomination.reference == "4.2"
+    assert nomination.passage.end == 9
+    assert nomination.proposed_rendered == "HIGH"
     assert decision.rules[0].comparisons[0].missing == ["blue"]
 
     malformed = _audit()
@@ -302,7 +300,6 @@ def test_typed_guide_determinations_serialize_to_canonical_wire_shape() -> None:
             "findings": [
                 {
                     "findingId": "finding:1",
-                    "documentDigest": "sha256:document",
                     "decision": "rejected",
                     "reason": "False positive.",
                     "proposalOrigin": "analyst-authored",
@@ -317,3 +314,210 @@ def test_typed_guide_determinations_serialize_to_canonical_wire_shape() -> None:
     body = json.loads(route.calls.last.request.content)
     assert body["guideDeterminations"]["findings"][0]["findingId"] == "finding:1"
     assert body["guideDeterminations"]["manualSelections"] == []
+
+
+@respx.mock
+def test_audit_sends_the_document_date_and_the_actor() -> None:
+    route = respx.post(f"{ROOT}/document/audit").mock(
+        return_value=httpx.Response(
+            200,
+            json={"resolution": _resolution(), "result": _audit()},
+            headers=HEADERS,
+        )
+    )
+    with _connect() as ctx:
+        ctx.document.audit(
+            "record",
+            document_date="2026-12-05",
+            actor=GuideActor(id="jrivera", name="J. Rivera, Program Analyst"),
+        )
+
+    body = json.loads(route.calls.last.request.content)
+    assert body["documentDate"] == "2026-12-05"
+    assert body["actor"] == {"id": "jrivera", "name": "J. Rivera, Program Analyst"}
+
+
+@respx.mock
+def test_audit_omits_the_document_date_and_actor_when_not_given() -> None:
+    route = respx.post(f"{ROOT}/document/audit").mock(
+        return_value=httpx.Response(
+            200,
+            json={"resolution": _resolution(), "result": _audit()},
+            headers=HEADERS,
+        )
+    )
+    with _connect() as ctx:
+        ctx.document.audit("record")
+
+    assert json.loads(route.calls.last.request.content) == {"text": "record"}
+
+
+def _record() -> dict:
+    return {
+        "recordId": "sha256:record",
+        "decidedAt": "2026-12-05T13:00:00.000Z",
+        "actor": {"id": "jrivera", "name": "J. Rivera, Program Analyst"},
+        "findingId": "finding:1",
+        "decision": "accepted",
+        "guide": {
+            "guide": {"kind": "guide", "id": "g", "version": "1.0.0"},
+            "name": "Guide",
+        },
+        "rule": _rule(),
+        "ruleName": "High data",
+        "reference": "4.2",
+        "passageText": "critical public data",
+        "passageTruncated": False,
+        "evidence": [_evidence()],
+        "documentDate": "2026-12-05",
+        "documentDigest": "sha256:document",
+        "result": {
+            "rendered": "HIGH",
+            "assertions": [{"categoryId": "level", "conceptId": "HIGH"}],
+            "surfaces": [
+                {
+                    "surface": "authority",
+                    "label": "Authority",
+                    "rendered": "Guide 4.2",
+                    "valid": True,
+                    "errors": [],
+                }
+            ],
+            "basis": [{"rule": _rule(), "citation": "Guide 4.2"}],
+        },
+    }
+
+
+def _decision_answer(recorded: bool = True) -> dict:
+    return {
+        "resolution": _resolution(),
+        "result": {"recorded": recorded, "record": _record(), "report": _audit()},
+    }
+
+
+@respx.mock
+def test_decide_posts_one_decision_and_returns_the_record_and_report() -> None:
+    route = respx.post(f"{ROOT}/document/decision").mock(
+        return_value=httpx.Response(200, json=_decision_answer(), headers=HEADERS)
+    )
+    with _connect() as ctx:
+        answer = ctx.document.decide(
+            "critical public data",
+            actor=GuideActor(id="jrivera", name="J. Rivera, Program Analyst"),
+            decision=GuideFindingDetermination(
+                findingId="finding:1", decision="accepted"
+            ),
+            document_date="2026-12-05",
+            response_profile="standard",
+        )
+
+    assert isinstance(answer, ContextDocumentDecisionResult)
+    assert answer.result.recorded is True
+    assert answer.result.record.record_id == "sha256:record"
+    assert answer.result.record.actor.name == "J. Rivera, Program Analyst"
+    assert answer.result.record.result is not None
+    assert answer.result.record.result.rendered == "HIGH"
+    assert answer.result.record.result.basis[0].citation == "Guide 4.2"
+    assert answer.result.report.document_digest == "sha256:document"
+    body = json.loads(route.calls.last.request.content)
+    assert body == {
+        "text": "critical public data",
+        "actor": {"id": "jrivera", "name": "J. Rivera, Program Analyst"},
+        "decision": {"findingId": "finding:1", "decision": "accepted"},
+        "documentDate": "2026-12-05",
+        "responseProfile": "standard",
+    }
+    assert route.calls.last.request.url.query == b""
+
+
+@respx.mock
+def test_decide_accepts_mappings_and_reports_an_unrecorded_decision() -> None:
+    respx.post(f"{ROOT}/document/decision").mock(
+        return_value=httpx.Response(
+            200, json=_decision_answer(recorded=False), headers=HEADERS
+        )
+    )
+    with _connect() as ctx:
+        answer = ctx.document.decide(
+            "text",
+            actor={"id": "a", "name": "A"},
+            decision={"findingId": "finding:1", "decision": "rejected", "reason": "No"},
+        )
+
+    assert answer.result.recorded is False
+
+
+@respx.mock
+def test_decide_is_never_cached() -> None:
+    route = respx.post(f"{ROOT}/document/decision").mock(
+        return_value=httpx.Response(200, json=_decision_answer(), headers=HEADERS)
+    )
+    with _connect() as ctx:
+        for _ in range(2):
+            ctx.document.decide(
+                "text",
+                actor={"id": "a", "name": "A"},
+                decision={"findingId": "finding:1", "decision": "accepted"},
+            )
+
+    assert route.call_count == 2
+
+
+@respx.mock
+def test_decide_is_sent_once_when_the_connection_fails() -> None:
+    route = respx.post(f"{ROOT}/document/decision").mock(
+        side_effect=httpx.ConnectError("reset")
+    )
+    with _connect() as ctx, pytest.raises(EzClassifyClientError):
+        ctx.document.decide(
+            "text",
+            actor={"id": "a", "name": "A"},
+            decision={"findingId": "finding:1", "decision": "accepted"},
+        )
+
+    assert route.call_count == 1
+
+
+@respx.mock
+def test_decide_surfaces_the_unknown_finding_refusal_by_detail() -> None:
+    respx.post(f"{ROOT}/document/decision").mock(
+        return_value=httpx.Response(
+            400,
+            json={
+                "code": "INVALID_INPUT",
+                "detail": "unknown-finding",
+                "error": "invalid_input",
+            },
+        )
+    )
+    with _connect() as ctx, pytest.raises(InvalidInputError) as caught:
+        ctx.document.decide(
+            "text",
+            actor={"id": "a", "name": "A"},
+            decision={"findingId": "finding:9", "decision": "accepted"},
+        )
+
+    assert caught.value.status_code == 400
+    assert caught.value.detail == "unknown-finding"
+
+
+@respx.mock
+def test_decide_refuses_an_answer_without_its_record() -> None:
+    answer = _decision_answer()
+    del answer["result"]["record"]
+    respx.post(f"{ROOT}/document/decision").mock(
+        return_value=httpx.Response(200, json=answer, headers=HEADERS)
+    )
+    with _connect() as ctx, pytest.raises(MalformedResponseError) as caught:
+        ctx.document.decide(
+            "text",
+            actor={"id": "a", "name": "A"},
+            decision={"findingId": "finding:1", "decision": "accepted"},
+        )
+
+    assert caught.value.path == "$.result.record"
+
+
+def test_the_actor_refuses_an_unknown_keyword() -> None:
+    with pytest.raises(ValidationError):
+        GuideActor(id="a", name="A", title="Analyst")

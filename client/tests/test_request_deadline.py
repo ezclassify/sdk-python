@@ -241,6 +241,21 @@ class TestTheDeadlineCoversTheWholeExchange:
         ) as ctx:
             _assert_timed_out(*_elapsed(lambda: ctx.scheme.validate("SECRET")))
 
+    def test_a_recorded_decision_times_out_within_the_budget(self, serve):
+        server = serve(describe_then_trickle)
+        with connect_context(
+            server.url, context_id="ctx", context_version="1.0.0", timeout=BUDGET
+        ) as ctx:
+            _assert_timed_out(
+                *_elapsed(
+                    lambda: ctx.document.decide(
+                        "text",
+                        actor={"id": "a", "name": "A"},
+                        decision={"findingId": "f", "decision": "accepted"},
+                    )
+                )
+            )
+
     def test_a_request_the_server_drains_slowly_times_out_within_the_budget(
         self, serve
     ):

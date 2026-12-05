@@ -14,6 +14,7 @@ from ezclassify_rest_client.client import _api_error
 from ezclassify_rest_client import (
     ContextAccessRequirementsResult,
     ContextDocumentAuditResult,
+    ContextDocumentDecisionResult,
 )
 
 _SEMANTIC_ROOT = Path(__file__).parents[1] / "vendor" / "spec" / "semantic" / "v1"
@@ -74,6 +75,8 @@ def _assert_semantic_clause(output: dict[str, Any], assertion: dict[str, Any]) -
 def _success_model(operation: str):
     if operation == "documentAccessRequirements":
         return ContextAccessRequirementsResult
+    if operation == "documentDecision":
+        return ContextDocumentDecisionResult
     return ContextDocumentAuditResult
 
 
@@ -96,14 +99,7 @@ def test_canonical_document_semantic_case(case_id: str) -> None:
             "code": local_error["code"],
             "detail": local_error["detail"],
         }
-        status = (
-            422
-            if local_error["code"] == "NO_ACCESS_POLICY"
-            else 409
-            if local_error["detail"]
-            in {"stale-guide-determination", "stale-manual-selection"}
-            else 400
-        )
+        status = 422 if local_error["code"] == "NO_ACCESS_POLICY" else 400
         error = _api_error(httpx.Response(status, json=public_error))
         assert error.code == local_error["code"]
         assert error.detail == local_error["detail"]

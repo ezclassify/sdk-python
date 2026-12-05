@@ -19,10 +19,11 @@ from __future__ import annotations
 import copy
 import json
 import threading
-from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, overload
+from typing import Any, Callable, Dict, List, Literal, Optional, Tuple, cast, overload
 from urllib.parse import quote
 
 import httpx
+from pydantic import BaseModel
 
 from ._deadline import deadline_transport, request_deadline, require_timeout
 from ._response_cache import HeldReads, ResponseCache, Ticket
@@ -42,6 +43,9 @@ from .client import (
 from .models import (
     Assertion,
     ContextDocumentAuditResult,
+    ContextDocumentDecisionResult,
+    GuideActor,
+    GuideFindingDetermination,
     ContextAccessDecisionResult,
     ContextAccessRequirementsResult,
     ContextCrosswalkTranslationResult,
@@ -172,6 +176,13 @@ def _put_assertions_if_set(
     """Set the optional ``assertions`` field in its camelCase wire shape."""
     if assertions is not None:
         body["assertions"] = [_assertion_to_wire(a) for a in assertions]
+
+
+def _wire_object(value: Any, model: type[BaseModel]) -> Dict[str, Any]:
+    """Project a request model to its wire shape; pass a plain mapping through."""
+    if isinstance(value, model):
+        return value.model_dump(mode="json", by_alias=True, exclude_none=True)
+    return cast(Dict[str, Any], value)
 
 
 def connect_context(
@@ -1801,12 +1812,35 @@ class CtxDocument:
     def __init__(self, ctx: EzClassifyContext) -> None:
         self._ctx = ctx
 
+    @staticmethod
+    def _body(
+        text: str,
+        guide_determinations: GuideDeterminationInput | Dict[str, Any] | None,
+        response_profile: Literal["summary", "standard", "full"] | None,
+        document_date: str | None,
+        actor: GuideActor | Dict[str, Any] | None,
+    ) -> Dict[str, Any]:
+        """Build the request body the audit and the decision share."""
+        body: Dict[str, Any] = {"text": text}
+        if guide_determinations is not None:
+            body["guideDeterminations"] = _wire_object(
+                guide_determinations, GuideDeterminationInput
+            )
+        if response_profile is not None:
+            body["responseProfile"] = response_profile
+        _put_if_set(body, "documentDate", document_date)
+        if actor is not None:
+            body["actor"] = _wire_object(actor, GuideActor)
+        return body
+
     def audit(
         self,
         text: str,
         *,
         guide_determinations: GuideDeterminationInput | Dict[str, Any] | None = None,
         response_profile: Literal["summary", "standard", "full"] | None = None,
+        document_date: str | None = None,
+        actor: GuideActor | Dict[str, Any] | None = None,
     ) -> ContextDocumentAuditResult:
         """Audit a document and return its resolved Context envelope.
 
@@ -1814,18 +1848,60 @@ class CtxDocument:
             text: Exact Unicode document text sent to the server.
             guide_determinations: Optional accepted/rejected findings and manual selections.
             response_profile: Optional ``summary``, ``standard``, or ``full`` projection.
+            document_date: The document's date as ``YYYY-MM-DD``, which a guide's
+                duration in years counts from. Without it such a duration is not
+                resolved.
+            actor: The person applying guidance, as the host identified them, so a
+                marking can name them.
 
         Returns:
             The typed audit envelope, including resolution, provenance, limitations,
             and projection metadata.
         """
-        body: Dict[str, Any] = {"text": text}
-        if guide_determinations is not None:
-            body["guideDeterminations"] = (
-                guide_determinations.model_dump(by_alias=True, exclude_none=True)
-                if isinstance(guide_determinations, GuideDeterminationInput)
-                else guide_determinations
-            )
-        if response_profile is not None:
-            body["responseProfile"] = response_profile
+        body = self._body(
+            text, guide_determinations, response_profile, document_date, actor
+        )
         return self._ctx._post("document/audit", body, ContextDocumentAuditResult)
+
+    def decide(
+        self,
+        text: str,
+        *,
+        actor: GuideActor | Dict[str, Any],
+        decision: GuideFindingDetermination | Dict[str, Any],
+        guide_determinations: GuideDeterminationInput | Dict[str, Any] | None = None,
+        response_profile: Literal["summary", "standard", "full"] | None = None,
+        document_date: str | None = None,
+    ) -> ContextDocumentDecisionResult:
+        """Record one decision on a guide finding and return the audit it leads to.
+
+        The decision replaces any determination on the same finding. The call is
+        never cached: the request is what puts the decision in the runtime's audit
+        log, and ``result.recorded`` says whether it got there. A decision is sent
+        once. After a transport failure the call raises rather than send it
+        again, because the server may already have written the record; ask again
+        only when a second record is wanted.
+
+        Args:
+            text: Exact Unicode document text the decision was made on.
+            actor: The person deciding, as the host identified them.
+            decision: The decision on one finding.
+            guide_determinations: Optional decisions already made on other findings.
+            response_profile: Optional ``summary``, ``standard``, or ``full`` projection.
+            document_date: The document's date as ``YYYY-MM-DD``.
+
+        Returns:
+            The typed envelope: ``result.recorded``, the full ``result.record``,
+            and ``result.report``, the audit with the decision applied.
+
+        Raises:
+            EzClassifyClientError: The server refused the decision, such as a
+                finding the document does not hold (400 ``INVALID_INPUT`` with
+                detail ``unknown-finding``), or could not be reached.
+            RequestTimeoutError: No answer arrived within the client's ``timeout``.
+        """
+        body = self._body(
+            text, guide_determinations, response_profile, document_date, actor
+        )
+        body["decision"] = _wire_object(decision, GuideFindingDetermination)
+        return self._ctx._post("document/decision", body, ContextDocumentDecisionResult)

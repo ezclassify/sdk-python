@@ -170,7 +170,7 @@ users in.
 | what the Context resolves to, with declared and resolved versions | `ctx.describe()` |
 | access check / requirements / rules | `ctx.access.*` |
 | guide scan / evaluate / rules | `ctx.guide.*` |
-| document audit / access assessment | `ctx.document.*` |
+| document audit / recorded guide decision / access assessment | `ctx.document.audit(...)`, `ctx.document.decide(...)` |
 | directional translation, and the crosswalks the Context holds | `ctx.crosswalk.translate(...)`, `ctx.crosswalk.describe()` |
 
 ### Reading a marking and writing one
@@ -225,6 +225,32 @@ assigning meaning to them. Core processing
 recognizes `infer`, `default`, `context`, and `repair` with `source_rule` as
 previously derived facts; other labels, including `parse`, `user` and `stated`,
 remain authored input. The engine owns settling and derivation.
+
+### Recording a guide decision
+
+`audit` takes the document's date (`document_date`, `YYYY-MM-DD`), which a
+guide's duration in years counts from, and the `actor` applying guidance, as
+your application identified the person. `decide` records one person's decision
+on a guide finding and answers with the audit that decision leads to.
+
+```python
+from ezclassify_rest_client import GuideActor, GuideFindingDetermination
+
+answer = ctx.document.decide(
+    document_text,
+    document_date="2026-12-05",
+    actor=GuideActor(id="jrivera@agency.example", name="J. Rivera, Program Analyst"),
+    decision=GuideFindingDetermination(finding_id=finding_id, decision="accepted"),
+)
+print(answer.result.recorded)  # True only when the runtime's audit log kept it
+print(answer.result.record.result)  # the marking the decision led to, or None
+```
+
+A decision on a finding the document does not hold raises
+`InvalidInputError` with `detail == "unknown-finding"`. A decision is sent
+once. If the connection fails, `decide` raises instead of sending it again,
+because the server may already have written the record; call it again only
+when you want a second record.
 
 ### Formats, views and surfaces
 

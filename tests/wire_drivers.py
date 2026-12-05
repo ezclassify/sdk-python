@@ -17,7 +17,12 @@ from ezclassify_rest_client import (
 )
 from ezclassify_rest_client._deadline import _DeadlineTransport
 from ezclassify_rest_client.client import _api_error
-from ezclassify_rest_client import Assertion, GuideRuleSelection
+from ezclassify_rest_client import (
+    Assertion,
+    GuideActor,
+    GuideFindingDetermination,
+    GuideRuleSelection,
+)
 
 from .wire_corpus import WireCase
 
@@ -266,7 +271,21 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
     if op == "document/audit":
         profile = _optional_text(body, "responseProfile")
         assert profile in (None, "summary", "standard", "full")
-        return ctx.document.audit(_text(body, "text"), response_profile=profile)
+        return ctx.document.audit(
+            _text(body, "text"),
+            response_profile=profile,
+            document_date=_optional_text(body, "documentDate"),
+        )
+    if op == "document/decision":
+        profile = _optional_text(body, "responseProfile")
+        assert profile in (None, "summary", "standard", "full")
+        return ctx.document.decide(
+            _text(body, "text"),
+            actor=GuideActor.model_validate(body["actor"]),
+            decision=GuideFindingDetermination.model_validate(body["decision"]),
+            response_profile=profile,
+            document_date=_optional_text(body, "documentDate"),
+        )
     raise AssertionError(f"no public driver for {case.id}: {op}")
 
 

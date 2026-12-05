@@ -15,3 +15,4 @@ a Python client and wire models for the EzClassify REST API.
 The first public release. An Apache-licensed HTTP client for a licensed
 EzClassify REST runtime, published as one PyPI package,
 `ezclassify-rest-client`. It contains wire models and client ergonomics, not the proprietary engine or enterprise content.
+It includes recording a person's decision on a guide finding with `ctx.document.decide`.

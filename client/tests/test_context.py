@@ -3106,26 +3106,6 @@ class TestDocument:
 
 class TestErrors:
     @respx.mock
-    def test_document_error_preserves_public_code_detail_and_message(self):
-        _describe_route()
-        respx.post(_ctx_url("document/audit")).mock(
-            return_value=httpx.Response(
-                409,
-                json={
-                    "error": "Guide determination is stale for the submitted document.",
-                    "code": "INVALID_INPUT",
-                    "detail": "stale-guide-determination",
-                },
-            )
-        )
-        ctx = connect_context(_BASE, context_id=_CTX, context_version=_VER)
-        with pytest.raises(EzClassifyClientError) as exc_info:
-            ctx.document.audit("HIGH")
-        assert exc_info.value.code == "INVALID_INPUT"
-        assert exc_info.value.detail == "stale-guide-determination"
-        assert "Guide determination is stale" in str(exc_info.value)
-
-    @respx.mock
     def test_op_propagates_server_error(self):
         _describe_route()
         respx.post(_ctx_url("scheme/process")).mock(

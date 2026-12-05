@@ -175,8 +175,8 @@ EzClassify client caches the same operations the same way. These answers are
 kept: `process`, `validate`, `explain`, `render`, `diff`, `aggregate`,
 `aggregate_assertions`, `apply_preset`, `suggest`, `suggest_for_categories`,
 `scan`, `describe_concept`, `view` on a scheme and on a guide, `access.rules`
-and `crosswalk.describe`. Access checks, the document audit, access
-requirements and crosswalk translation reach the server on every call, so each
+and `crosswalk.describe`. Access checks, the document audit, recorded guide
+decisions (`document.decide`), access requirements and crosswalk translation reach the server on every call, so each
 decision is recorded in the deployment's audit trail; no option changes that.
 `check_coverage`, `notices` and the guide `scan` and `evaluate` reach it on
 every call too.
