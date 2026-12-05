@@ -217,7 +217,7 @@ DEFAULTS: dict[tuple[str, str], str] = {
 # from responses inherits that. A request is closed, though, and an undeclared
 # keyword passed while building one is a caller's typo that would otherwise
 # vanish before the request is sent. `Generator.closure` applies this table.
-CLOSED_ON_CONSTRUCTION = {"Assertion", "GuideActor"}
+CLOSED_ON_CONSTRUCTION = {"Assertion", "GuideActor", "GuideFindingDetermination"}
 
 # ---------------------------------------------------------------------------
 # Schema sources.
