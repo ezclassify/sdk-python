@@ -63,7 +63,9 @@ def _audit() -> dict:
             "status": "pending-determination",
             "guides": [
                 {
-                    "guide": {"kind": "guide", "id": "g", "version": "1.0.0"},
+                    "kind": "guide",
+                    "id": "g",
+                    "version": "1.0.0",
                     "name": "Guide",
                 }
             ],
@@ -354,13 +356,15 @@ def test_audit_omits_the_document_date_and_actor_when_not_given() -> None:
 
 def _record() -> dict:
     return {
-        "recordId": "sha256:record",
+        "decisionDigest": "sha256:record",
         "decidedAt": "2026-12-05T13:00:00.000Z",
         "actor": {"id": "jrivera", "name": "J. Rivera, Program Analyst"},
         "findingId": "finding:1",
         "decision": "accepted",
         "guide": {
-            "guide": {"kind": "guide", "id": "g", "version": "1.0.0"},
+            "kind": "guide",
+            "id": "g",
+            "version": "1.0.0",
             "name": "Guide",
         },
         "rule": _rule(),
@@ -376,7 +380,7 @@ def _record() -> dict:
             "assertions": [{"categoryId": "level", "conceptId": "HIGH"}],
             "surfaces": [
                 {
-                    "surface": "authority",
+                    "scopeId": "authority",
                     "label": "Authority",
                     "rendered": "Guide 4.2",
                     "valid": True,
@@ -404,7 +408,7 @@ def test_decide_posts_one_decision_and_returns_the_record_and_report() -> None:
         answer = ctx.document.decide(
             "critical public data",
             actor=GuideActor(id="jrivera", name="J. Rivera, Program Analyst"),
-            decision=GuideFindingDetermination(
+            determination=GuideFindingDetermination(
                 findingId="finding:1", decision="accepted"
             ),
             document_date="2026-12-05",
@@ -413,7 +417,7 @@ def test_decide_posts_one_decision_and_returns_the_record_and_report() -> None:
 
     assert isinstance(answer, ContextDocumentDecisionResult)
     assert answer.result.recorded is True
-    assert answer.result.record.record_id == "sha256:record"
+    assert answer.result.record.decision_digest == "sha256:record"
     assert answer.result.record.actor.name == "J. Rivera, Program Analyst"
     assert answer.result.record.result is not None
     assert answer.result.record.result.rendered == "HIGH"
@@ -423,7 +427,7 @@ def test_decide_posts_one_decision_and_returns_the_record_and_report() -> None:
     assert body == {
         "text": "critical public data",
         "actor": {"id": "jrivera", "name": "J. Rivera, Program Analyst"},
-        "decision": {"findingId": "finding:1", "decision": "accepted"},
+        "determination": {"findingId": "finding:1", "decision": "accepted"},
         "documentDate": "2026-12-05",
         "responseProfile": "standard",
     }
@@ -441,10 +445,57 @@ def test_decide_accepts_mappings_and_reports_an_unrecorded_decision() -> None:
         answer = ctx.document.decide(
             "text",
             actor={"id": "a", "name": "A"},
-            decision={"findingId": "finding:1", "decision": "rejected", "reason": "No"},
+            determination={
+                "findingId": "finding:1",
+                "decision": "rejected",
+                "reason": "No",
+            },
         )
 
     assert answer.result.recorded is False
+
+
+@respx.mock
+@pytest.mark.parametrize(
+    "detail", ["invalid-actor", "invalid-document-date", "invalid-reason"]
+)
+def test_decide_sends_inputs_as_given_and_surfaces_the_runtimes_refusal(
+    detail: str,
+) -> None:
+    route = respx.post(f"{ROOT}/document/decision").mock(
+        return_value=httpx.Response(
+            400,
+            json={
+                "code": "INVALID_INPUT",
+                "detail": detail,
+                "error": "invalid_input",
+            },
+        )
+    )
+    with _connect() as ctx:
+        with pytest.raises(InvalidInputError) as raised:
+            ctx.document.decide(
+                "text",
+                actor={"id": "  ", "name": "A\nB"},
+                document_date="12/05/2026",
+                determination={
+                    "findingId": "finding:1",
+                    "decision": "rejected",
+                    "reason": "",
+                },
+            )
+
+    assert raised.value.detail == detail
+    assert json.loads(route.calls.last.request.content) == {
+        "text": "text",
+        "actor": {"id": "  ", "name": "A\nB"},
+        "documentDate": "12/05/2026",
+        "determination": {
+            "findingId": "finding:1",
+            "decision": "rejected",
+            "reason": "",
+        },
+    }
 
 
 @respx.mock
@@ -457,7 +508,7 @@ def test_decide_is_never_cached() -> None:
             ctx.document.decide(
                 "text",
                 actor={"id": "a", "name": "A"},
-                decision={"findingId": "finding:1", "decision": "accepted"},
+                determination={"findingId": "finding:1", "decision": "accepted"},
             )
 
     assert route.call_count == 2
@@ -472,7 +523,7 @@ def test_decide_is_sent_once_when_the_connection_fails() -> None:
         ctx.document.decide(
             "text",
             actor={"id": "a", "name": "A"},
-            decision={"findingId": "finding:1", "decision": "accepted"},
+            determination={"findingId": "finding:1", "decision": "accepted"},
         )
 
     assert route.call_count == 1
@@ -494,7 +545,7 @@ def test_decide_surfaces_the_unknown_finding_refusal_by_detail() -> None:
         ctx.document.decide(
             "text",
             actor={"id": "a", "name": "A"},
-            decision={"findingId": "finding:9", "decision": "accepted"},
+            determination={"findingId": "finding:9", "decision": "accepted"},
         )
 
     assert caught.value.status_code == 400
@@ -512,7 +563,7 @@ def test_decide_refuses_an_answer_without_its_record() -> None:
         ctx.document.decide(
             "text",
             actor={"id": "a", "name": "A"},
-            decision={"findingId": "finding:1", "decision": "accepted"},
+            determination={"findingId": "finding:1", "decision": "accepted"},
         )
 
     assert caught.value.path == "$.result.record"

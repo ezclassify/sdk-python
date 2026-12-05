@@ -282,7 +282,9 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
         return ctx.document.decide(
             _text(body, "text"),
             actor=GuideActor.model_validate(body["actor"]),
-            decision=GuideFindingDetermination.model_validate(body["decision"]),
+            determination=GuideFindingDetermination.model_validate(
+                body["determination"]
+            ),
             response_profile=profile,
             document_date=_optional_text(body, "documentDate"),
         )

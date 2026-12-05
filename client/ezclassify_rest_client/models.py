@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@cc122841ccb053b65251b1e15fd1c05d271dbab97e1c819b9d8582b8f9d0aefc. DO NOT EDIT.
+# Code generated from vendored contracts@ea4677af746a7e21b57489d34a95c0dc20d563ba136da7b5af8407bc8288735e. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -1859,8 +1859,10 @@ class DocumentAuditReport(_WireModel):
     limitations: List[AssessmentLimitation]
     """Document-level assessment limitations. With scope `guide`, a code is one of:
 
-    - `duration-not-resolved`: a duration in years, and no `documentDate`.
-    - `duration-not-combined`: differing events, or a date and an event.
+    - `duration-not-resolved`: a duration in years and no `documentDate`, or an end date
+      that cannot be represented.
+    - `duration-not-combined`: differing events, a date and an event, or contributing
+      rules that do not all state a duration.
     - `basis-not-combined`: several bases, and no concept for them.
     """
 
@@ -1906,8 +1908,14 @@ class ContentEvidenceSpan(_WireModel):
 class GuideSummary(_WireModel):
     """A guide the audit searched, as a person cites it."""
 
-    guide: ArtifactReference
-    """The guide."""
+    kind: Union[Literal['scheme', 'layer', 'guide', 'access', 'crosswalk', 'context'], str]
+    """Artifact family."""
+    id: str
+    """Artifact identifier."""
+    version: str
+    """Resolved immutable artifact version."""
+    digest: Optional[str] = None
+    """Content digest when the resolver can supply one."""
     name: str
     """The guide's name."""
     issuer: Optional[str] = None
@@ -1921,7 +1929,9 @@ class GuideSummary(_WireModel):
     """The guide's display words, such as what it calls a rule."""
 
 class DocumentPassage(_WireModel):
-    """The paragraph a finding was found in."""
+    """The passage a finding was found in: one or more whole paragraphs holding the
+    evidence. Findings of one rule whose passages overlap are one finding.
+    """
 
     start: int
     """Zero-based inclusive UTF-8 byte offset."""
@@ -1930,18 +1940,19 @@ class DocumentPassage(_WireModel):
     offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
     """Frozen byte-offset encoding."""
     text: Optional[str] = None
-    """The passage's text, present only in the full response profile."""
+    """The passage's text, present in the standard and full response profiles."""
 
 class GuideNomination(_WireModel):
     """Evidence-preserving lexical nomination requiring analyst review."""
 
     finding_id: str = Field(alias='findingId')
-    """Deterministic identity of this evidence occurrence: the content address of the rule
-    and the passage it was found in. It depends on the rule and the passage's words
-    only, so it stays the same while that passage reads the same, wherever it moves, and
-    a decision carries across revisions of the scheme and the composition. It changes,
-    and the finding is asked about again, when the rule itself or the passage's words
-    change. Markings in the passage do not count.
+    """Deterministic identity of this finding: the content address of the rule and the
+    passage it was found in. It depends on the rule and the passage's words only, so it
+    stays the same while that passage reads the same, wherever it moves, and a decision
+    carries across revisions of the scheme and the composition. Identical passages of
+    one rule are told apart by their order in the document. It changes, and the finding
+    is asked about again, when the rule itself or the passage's words change. Markings
+    in the passage do not count.
     """
     origin: Literal['lexical']
     """Nomination source; lexical evidence is never authoritative itself.
@@ -1966,7 +1977,7 @@ class GuideNomination(_WireModel):
     duration: Optional[Dict[str, Any]] = None
     """How long the rule's outcome lasts, as the guide states it."""
     passage: DocumentPassage
-    """The paragraph the evidence was found in: what the author is asked about."""
+    """The passage the evidence was found in: what the author is asked about."""
     evidence: List[ContentEvidenceSpan]
     """Evidence occurrences supporting the nomination."""
     proposed_assertions: List[AssertionReference] = Field(alias='proposedAssertions')
@@ -1981,8 +1992,9 @@ class GuideFindingDetermination(_WireModel):
     """The nominated occurrence decided on. Its identifier is the content address of the
     rule and the passage it was found in. It depends on the rule and the passage's words
     only, so it stays the same while that passage reads the same, wherever it moves, and
-    a decision carries across revisions of the scheme and the composition. It changes,
-    and the finding is asked about again, when the rule itself or the passage's words
+    a decision carries across revisions of the scheme and the composition. Identical
+    passages of one rule are told apart by their order in the document. It changes, and
+    the finding is asked about again, when the rule itself or the passage's words
     change. Markings in the passage do not count. The audit ignores a determination
     naming a finding the document does not hold; the decision route refuses a decision
     on one with `unknown-finding`.
@@ -1990,7 +2002,11 @@ class GuideFindingDetermination(_WireModel):
     decision: Annotated[Union[Literal['accepted', 'rejected'], str], _KnownOnConstruction]
     """Analyst decision for the nominated occurrence."""
     reason: Optional[str] = None
-    """Optional note from the analyst on the decision."""
+    """Optional note from the analyst on the decision. It may run to several lines. The
+    runtime refuses a reason that contains a control character other than a line break
+    or a tab, with 400 `INVALID_INPUT` and the detail `invalid-reason`. It sets no limit
+    on its length beyond the deployment's request body limit.
+    """
     proposal_origin: Optional[Annotated[Union[Literal['analyst-authored', 'agent-drafted', 'host-imported'], str], _KnownOnConstruction]] = Field(default=None, alias='proposalOrigin')
     """Optional provenance for how the decision proposal was drafted."""
 
@@ -2085,8 +2101,8 @@ class GuideBasis(_WireModel):
 class RenderedSurface(_WireModel):
     """One surface of a marking other than its default, with the facts it holds."""
 
-    surface: str
-    """The surface's scope id."""
+    scope_id: str = Field(alias='scopeId')
+    """The scope id of the surface."""
     label: str
     """The surface's display label."""
     rendered: str
@@ -2239,6 +2255,11 @@ class GuideActor(_ClosedOnConstruction):
     sign-in; it is never typed into the document. The runtime does not verify it: it is
     the person as the host identified them, and the runtime's own audit entry for a
     decision also binds the authenticated caller.
+
+    The runtime refuses an actor whose `id` or `name` is empty after trimming, or
+    contains a control character or a line break, with 400 `INVALID_INPUT` and the
+    detail `invalid-actor`. It sets no limit on their length beyond the deployment's
+    request body limit.
     """
 
     id: str
@@ -2261,12 +2282,14 @@ class GuideDecisionResult(_WireModel):
 class GuideDecisionRecord(_WireModel):
     """What a decision on a guide finding was, as the runtime keeps it."""
 
-    record_id: str = Field(alias='recordId')
-    """Content identifier of the decision and what it was decided about: the finding,
-    decision, reason, proposal origin, guide, rule, passage, evidence, document date and
-    document digest. It leaves out `decidedAt`, `actor` and `result`, so confirming the
-    same decision again, by anyone, yields the same identifier, and a copy of the record
-    that hides the person carries the same one.
+    decision_digest: str = Field(alias='decisionDigest')
+    """Digest of the decision and what it was decided about: `findingId`, `decision`,
+    `proposalOrigin`, `guide`, `rule`, `ruleName`, `reference`, `passageText`,
+    `passageTruncated`, `evidence`, `documentDate` and `documentDigest`. It does not
+    cover the time, the person, the person's `reason` or the `result`.
+
+    It is not unique per record. The same decision confirmed again, or by another
+    person, has the same digest. A record is told apart by who decided and when.
     """
     decided_at: str = Field(alias='decidedAt')
     """When the runtime answered, as an ISO 8601 timestamp."""
@@ -3238,7 +3261,7 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                   'supportCatalog': {'i': 'AssertionSupport'},
                                   'units': {'i': 'GuideUnitEvaluation'},
                                   'limitations': {'i': 'AssessmentLimitation'}}},
- 'GuideDecisionRecord': {'r': [('recordId', False),
+ 'GuideDecisionRecord': {'r': [('decisionDigest', False),
                                ('decidedAt', False),
                                ('actor', False),
                                ('findingId', False),
@@ -3308,8 +3331,10 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                               ('projectedCoverage', True)],
                         'p': {'determinedCoverage': 'CheckCoverageResult',
                               'projectedCoverage': 'CheckCoverageResult'}},
- 'GuideSummary': {'r': [('guide', False), ('name', False)],
-                  'p': {'guide': 'ArtifactReference'}},
+ 'GuideSummary': {'r': [('id', False),
+                        ('kind', False),
+                        ('name', False),
+                        ('version', False)]},
  'GuideUnitEvaluation': {'r': [('determined', True),
                                ('end', False),
                                ('findingIds', False),
@@ -3475,7 +3500,7 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
  'RenderResult': {'r': [('rendered', False), ('assessment', False)],
                   'p': {'assessment': 'RenderAssessment'}},
  'RenderResultsByFormat': {'v': 'RenderResult', 'd': []},
- 'RenderedSurface': {'r': [('surface', False),
+ 'RenderedSurface': {'r': [('scopeId', False),
                            ('label', False),
                            ('rendered', False),
                            ('valid', False),

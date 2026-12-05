@@ -1868,7 +1868,7 @@ class CtxDocument:
         text: str,
         *,
         actor: GuideActor | Dict[str, Any],
-        decision: GuideFindingDetermination | Dict[str, Any],
+        determination: GuideFindingDetermination | Dict[str, Any],
         guide_determinations: GuideDeterminationInput | Dict[str, Any] | None = None,
         response_profile: Literal["summary", "standard", "full"] | None = None,
         document_date: str | None = None,
@@ -1885,7 +1885,7 @@ class CtxDocument:
         Args:
             text: Exact Unicode document text the decision was made on.
             actor: The person deciding, as the host identified them.
-            decision: The decision on one finding.
+            determination: The decision on one finding.
             guide_determinations: Optional decisions already made on other findings.
             response_profile: Optional ``summary``, ``standard``, or ``full`` projection.
             document_date: The document's date as ``YYYY-MM-DD``.
@@ -1897,11 +1897,12 @@ class CtxDocument:
         Raises:
             EzClassifyClientError: The server refused the decision, such as a
                 finding the document does not hold (400 ``INVALID_INPUT`` with
-                detail ``unknown-finding``), or could not be reached.
+                detail ``unknown-finding``, ``invalid-document-date``,
+                ``invalid-actor`` or ``invalid-reason``), or could not be reached.
             RequestTimeoutError: No answer arrived within the client's ``timeout``.
         """
         body = self._body(
             text, guide_determinations, response_profile, document_date, actor
         )
-        body["decision"] = _wire_object(decision, GuideFindingDetermination)
+        body["determination"] = _wire_object(determination, GuideFindingDetermination)
         return self._ctx._post("document/decision", body, ContextDocumentDecisionResult)

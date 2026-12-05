@@ -547,7 +547,7 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
         lambda c: c.document.decide(
             "document text",
             actor=_ACTOR,
-            decision=_DETERMINATIONS.findings[0],
+            determination=_DETERMINATIONS.findings[0],
             guide_determinations=_DETERMINATIONS,
             response_profile="full",
             document_date="2026-12-05",

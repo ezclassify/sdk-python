@@ -251,7 +251,7 @@ class TestTheDeadlineCoversTheWholeExchange:
                     lambda: ctx.document.decide(
                         "text",
                         actor={"id": "a", "name": "A"},
-                        decision={"findingId": "f", "decision": "accepted"},
+                        determination={"findingId": "f", "decision": "accepted"},
                     )
                 )
             )

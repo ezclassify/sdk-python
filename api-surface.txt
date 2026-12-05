@@ -63,7 +63,7 @@ module ezclassify_rest_client.context
   class CtxDocument
     def __init__(self, ctx: EzClassifyContext) -> None
     def audit(self, text: str, *, guide_determinations: GuideDeterminationInput | Dict[str, Any] | None = None, response_profile: Literal["summary", "standard", "full"] | None = None, document_date: str | None = None, actor: GuideActor | Dict[str, Any] | None = None) -> ContextDocumentAuditResult
-    def decide(self, text: str, *, actor: GuideActor | Dict[str, Any], decision: GuideFindingDetermination | Dict[str, Any], guide_determinations: GuideDeterminationInput | Dict[str, Any] | None = None, response_profile: Literal["summary", "standard", "full"] | None = None, document_date: str | None = None) -> ContextDocumentDecisionResult
+    def decide(self, text: str, *, actor: GuideActor | Dict[str, Any], determination: GuideFindingDetermination | Dict[str, Any], guide_determinations: GuideDeterminationInput | Dict[str, Any] | None = None, response_profile: Literal["summary", "standard", "full"] | None = None, document_date: str | None = None) -> ContextDocumentDecisionResult
   class CtxGuide
     def __init__(self, ctx: EzClassifyContext) -> None
     def evaluate(self, guide_id: str, *rule_ids: str) -> ContextGuideEvaluationResult
@@ -758,6 +758,7 @@ module ezclassify_rest_client.models
     actor: GuideActor
     decided_at: str = Field(alias='decidedAt')
     decision: Union[Literal['accepted', 'rejected'], str]
+    decision_digest: str = Field(alias='decisionDigest')
     document_date: Optional[str] = Field(default=None, alias='documentDate')
     document_digest: str = Field(alias='documentDigest')
     evidence: List[ContentEvidenceSpan]
@@ -769,7 +770,6 @@ module ezclassify_rest_client.models
     passage_truncated: StrictBool = Field(alias='passageTruncated')
     proposal_origin: Optional[Union[Literal['analyst-authored', 'agent-drafted', 'host-imported'], str]] = Field(default=None, alias='proposalOrigin')
     reason: Optional[str] = None
-    record_id: str = Field(alias='recordId')
     reference: Optional[str] = None
     result: Optional[GuideDecisionResult]
     rule: RuleReference
@@ -865,12 +865,15 @@ module ezclassify_rest_client.models
   class GuideSummary(_WireModel)
     def __init__(self, /, **data: Any) -> None
     contact: Optional[str] = None
+    digest: Optional[str] = None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    guide: ArtifactReference
+    id: str
     issued: Optional[str] = None
     issuer: Optional[str] = None
+    kind: Union[Literal['scheme', 'layer', 'guide', 'access', 'crosswalk', 'context'], str]
     model_config = ConfigDict(populate_by_name=True)
     name: str
+    version: str
     vocabulary: Optional[Dict[str, Term]] = None
   class GuideUnitEvaluation(_WireModel)
     def __init__(self, /, **data: Any) -> None
@@ -961,7 +964,7 @@ module ezclassify_rest_client.models
     label: str
     model_config = ConfigDict(populate_by_name=True)
     rendered: str
-    surface: str
+    scope_id: str = Field(alias='scopeId')
     valid: StrictBool
   class RuleReference(_WireModel)
     def __init__(self, /, **data: Any) -> None

@@ -240,17 +240,23 @@ answer = ctx.document.decide(
     document_text,
     document_date="2026-12-05",
     actor=GuideActor(id="jrivera@agency.example", name="J. Rivera, Program Analyst"),
-    decision=GuideFindingDetermination(finding_id=finding_id, decision="accepted"),
+    determination=GuideFindingDetermination(finding_id=finding_id, decision="accepted"),
 )
 print(answer.result.recorded)  # True only when the runtime's audit log kept it
 print(answer.result.record.result)  # the marking the decision led to, or None
 ```
 
 A decision on a finding the document does not hold raises
-`InvalidInputError` with `detail == "unknown-finding"`. A decision is sent
-once. If the connection fails, `decide` raises instead of sending it again,
-because the server may already have written the record; call it again only
-when you want a second record.
+`InvalidInputError` with `detail == "unknown-finding"`. The runtime's other
+refusals carry `invalid-document-date`, `invalid-actor` and `invalid-reason`.
+The runtime judges the actor, the document date and the reason, and
+`audit` and `decide` send them as given.
+
+A decision is sent once. Once the request has left, any exception from `decide`
+other than the runtime's own 4xx refusal (a dropped connection, a timeout or an
+answer the client cannot read) leaves it unknown whether the runtime wrote the
+record. `decide` never sends the request again after a failure, so call it
+again only when you want a second record.
 
 ### Formats, views and surfaces
 
