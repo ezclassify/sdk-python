@@ -794,7 +794,7 @@ module ezclassify_rest_client.models
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     kind: Union[Literal['accepted-finding', 'manual-selection', 'projected-finding'], str]
     model_config = ConfigDict(populate_by_name=True)
-  class GuideFindingDetermination(_WireModel)
+  class GuideFindingDetermination(_ClosedOnConstruction)
     def __init__(self, /, **data: Any) -> None
     decision: Annotated[Union[Literal['accepted', 'rejected'], str], _KnownOnConstruction]
     finding_id: str = Field(alias='findingId')

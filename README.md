@@ -252,11 +252,11 @@ refusals carry `invalid-document-date`, `invalid-actor` and `invalid-reason`.
 The runtime judges the actor, the document date and the reason, and
 `audit` and `decide` send them as given.
 
-A decision is sent once. Once the request has left, any exception from `decide`
-other than the runtime's own 4xx refusal (a dropped connection, a timeout or an
-answer the client cannot read) leaves it unknown whether the runtime wrote the
-record. `decide` never sends the request again after a failure, so call it
-again only when you want a second record.
+The SDK sends a decision once and never resends it. A proxy or other
+layer you place between the client and the runtime must not retry it either. After a timeout or any failure once the
+request has left, it is unknown whether the runtime recorded the decision, so
+call `decide` again only when you want a second record. `decide` raises
+`TypeError` when `actor` or `determination` is `None`.
 
 ### Formats, views and surfaces
 
