@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@a8ba3196af7871c30e18af657e8d2bc63b3846a6a6de9d062a38230889c5f9b8. DO NOT EDIT.
+# Code generated from vendored contracts@ad795af7dbabf589388efb005de2a15fc0147fc7e90610de57cda5117ce5c5e0. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -1071,7 +1071,8 @@ class EvaluationResult(_WireModel):
     """
     effective_markings: List[str] = Field(alias='effectiveMarkings')
     """The marking each contributing rule's outcome resolves to. Overridden rules
-    contribute none.
+    contribute none. In the detail of a guide compiled result, each is written as the
+    marking's own text, as `aggregatedMarking` is there.
     """
     guide_id: Optional[str] = Field(default=None, alias='guideId')
     """The id of the guide evaluated. Absent when the result combines several guides."""
@@ -1864,6 +1865,8 @@ class DocumentAuditReport(_WireModel):
     - `duration-not-combined`: differing events, a date and an event, or contributing
       rules that do not all state a duration.
     - `basis-not-combined`: several bases, and no concept for them.
+    - `fact-not-written`: the guidance states a fact in a category that no output the
+      scheme declares writes, so no text shows it. The reason names the category.
     """
 
 class ContextResolution(_WireModel):
@@ -1984,9 +1987,8 @@ class GuideNomination(_WireModel):
     """Assertions the rule would propose if accepted."""
     proposed_rendered: str = Field(alias='proposedRendered')
     """What the rule's outcome reads as in the scheme, for display. A rule that states a
-    marking shows it as stated. Facts the rule names are written as the marking's own
-    text: on the default surface alone for a scheme that declares more than one render
-    surface.
+    marking shows it as stated. Facts the rule names are written as a marking's own text
+    is, as `GuideCompiledResult.rendered` describes.
     """
 
 class GuideFindingDetermination(_ClosedOnConstruction):
@@ -2142,10 +2144,14 @@ class GuideCompiledResult(_WireModel):
     """Effective compiled assertions, listed in print order as a validate result's are.
     """
     rendered: str
-    """The marking's own text: the facts on the scheme's default scope, written on its
-    default surface alone. Facts on any other scope are in `surfaces`. For a scheme that
-    declares fewer than two render surfaces it is the whole marking. Empty when no fact
-    is on the default scope.
+    """The marking's own text: the facts its own output writes. For a scheme that declares
+    `render.surfaces`, the own output is the default scope's surface in the view a whole
+    takes there, which writes the facts of that scope its formats bind. For a scheme
+    that declares one format for every marking, it is that format, which writes every
+    category it binds, whatever the category's scope. Facts another declared surface
+    writes are in `surfaces`; a fact a rule states that no declared output writes is
+    reported as the limitation `fact-not-written`. Empty when the own output writes none
+    of the marking's facts.
     """
     valid: StrictBool
     """Whether the marking stands on the surface `rendered` is written on, as
@@ -2156,10 +2162,11 @@ class GuideCompiledResult(_WireModel):
     warnings: List[EngineWarning]
     """Non-fatal scheme-processing warnings."""
     surfaces: List[RenderedSurface]
-    """Each other scope of the scheme that holds a fact of the marking, such as a record of
-    authority, written in its default view and judged as that surface, in scheme order.
-    Empty when no other scope holds a fact, and for a scheme that declares fewer than
-    two render surfaces and records none.
+    """Each other scope with a surface in `render.surfaces` whose output writes a fact of
+    the marking, such as a record of authority, written in its default view and judged
+    as that surface, in scheme order. A category default the scheme fills there counts,
+    as the scheme's own rendering writes it. Always empty for a scheme that declares one
+    format for every marking.
     """
     basis: List[GuideBasis]
     """Each basis the marking rests on. More than one is the list a scheme's `several`
@@ -2221,7 +2228,12 @@ class GuideContentEvaluation(_WireModel):
     """Guide-dimension limitations."""
 
 class GuideScopeCoverage(_WireModel):
-    """Coverage of one unit against determined and projected requirements."""
+    """Coverage of one unit against determined and projected requirements. Each report
+    compares the authored marking with the facts the compiled marking's own output
+    writes, as `GuideCompiledResult.rendered` describes, and its `rendered` is that
+    compiled marking's own text. With no authored marking, every such fact is missing,
+    and the unit is covered only when there are none.
+    """
 
     scope_id: str = Field(alias='scopeId')
     """Unit scope identifier."""
@@ -2256,9 +2268,14 @@ class DocumentGuideAssessment(_WireModel):
     projected_required_whole: Optional[GuideCompiledResult] = Field(alias='projectedRequiredWhole')
     """Advisory whole-document requirement including unresolved facts."""
     determined_whole_coverage: Optional[CoverageReport] = Field(alias='determinedWholeCoverage')
-    """Authored whole coverage of the determined requirement."""
+    """Authored whole coverage of the determined requirement, compared on the facts its own
+    output writes, as `GuideScopeCoverage` describes. Null when there is no determined
+    requirement.
+    """
     projected_whole_coverage: Optional[CoverageReport] = Field(alias='projectedWholeCoverage')
-    """Authored whole coverage of the projected requirement."""
+    """Authored whole coverage of the projected requirement, compared as
+    `determinedWholeCoverage` is.
+    """
 
 class GuideActor(_ClosedOnConstruction):
     """The person the host identified as applying guidance. The host takes it from its
