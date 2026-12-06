@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@ea4677af746a7e21b57489d34a95c0dc20d563ba136da7b5af8407bc8288735e. DO NOT EDIT.
+# Code generated from vendored contracts@a8ba3196af7871c30e18af657e8d2bc63b3846a6a6de9d062a38230889c5f9b8. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -1983,7 +1983,11 @@ class GuideNomination(_WireModel):
     proposed_assertions: List[AssertionReference] = Field(alias='proposedAssertions')
     """Assertions the rule would propose if accepted."""
     proposed_rendered: str = Field(alias='proposedRendered')
-    """What the rule's outcome reads as in the scheme, for display."""
+    """What the rule's outcome reads as in the scheme, for display. A rule that states a
+    marking shows it as stated. Facts the rule names are written as the marking's own
+    text: on the default surface alone for a scheme that declares more than one render
+    surface.
+    """
 
 class GuideFindingDetermination(_ClosedOnConstruction):
     """Records an explicit analyst decision about one lexical nomination."""
@@ -2138,18 +2142,24 @@ class GuideCompiledResult(_WireModel):
     """Effective compiled assertions, listed in print order as a validate result's are.
     """
     rendered: str
-    """Scheme-rendered marking for the compiled assertions."""
+    """The marking's own text: the facts on the scheme's default scope, written on its
+    default surface alone. Facts on any other scope are in `surfaces`. For a scheme that
+    declares fewer than two render surfaces it is the whole marking. Empty when no fact
+    is on the default scope.
+    """
     valid: StrictBool
-    """Whether the compiled marking stands once settled, as `ValidateResult.valid` defines
-    it.
+    """Whether the marking stands on the surface `rendered` is written on, as
+    `ValidateResult.valid` defines it. Each entry of `surfaces` carries its own.
     """
     errors: List[ValidationError]
-    """Validation errors from scheme processing."""
+    """What the scheme's rules find wrong with the surface `rendered` is written on."""
     warnings: List[EngineWarning]
     """Non-fatal scheme-processing warnings."""
     surfaces: List[RenderedSurface]
-    """The marking's other surfaces that hold facts, such as a record of authority, in
-    scheme order. Empty when the scheme records none.
+    """Each other scope of the scheme that holds a fact of the marking, such as a record of
+    authority, written in its default view and judged as that surface, in scheme order.
+    Empty when no other scope holds a fact, and for a scheme that declares fewer than
+    two render surfaces and records none.
     """
     basis: List[GuideBasis]
     """Each basis the marking rests on. More than one is the list a scheme's `several`
@@ -2271,11 +2281,13 @@ class GuideDecisionResult(_WireModel):
     """The whole marking a decision led to."""
 
     rendered: str
-    """The marking, rendered."""
+    """The marking's own text, as `GuideCompiledResult.rendered` defines it."""
     assertions: List[AssertionReference]
     """The facts the marking states."""
     surfaces: List[RenderedSurface]
-    """The marking's other surfaces that hold facts."""
+    """The marking's other surfaces that hold facts, as `GuideCompiledResult.surfaces`
+    defines them.
+    """
     basis: List[GuideBasis]
     """Each basis the marking rests on."""
 
