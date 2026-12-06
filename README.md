@@ -258,6 +258,19 @@ request has left, it is unknown whether the runtime recorded the decision, so
 call `decide` again only when you want a second record. `decide` raises
 `TypeError` when `actor` or `determination` is `None`.
 
+### Reading a compiled guide result
+
+A compiled guide result, such as `determined_required_whole` on an audit,
+separates what the marking's own text must carry from what the scheme writes
+elsewhere. `rendered` is only the text the marking's own output writes, and it
+is an empty string when the guidance requires nothing of the marking itself. A
+fact the scheme writes on another declared surface, such as a record of
+authority, is in `surfaces`, each entry judged as its own surface. Coverage
+compares the authored marking with the marking's own facts only, and a
+nomination's `proposed_rendered` follows the same rule. A fact that no output
+the scheme declares can write is reported as the `fact-not-written` limitation
+on the audit, and its reason names the category.
+
 ### Formats, views and surfaces
 
 Scheme operations take their format choices as keyword arguments named after
