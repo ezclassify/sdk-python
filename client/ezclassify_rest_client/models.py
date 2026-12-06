@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@dd7c9bb6fa5ba8c76855874315458cc1bb44c4679b91092e5d8d97c858c59886. DO NOT EDIT.
+# Code generated from vendored contracts@d455ac6c9b9dccc0bf0a322ea1d745977e04d16eb535d8e2ee8cc84f7dffe6ee. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -1860,14 +1860,23 @@ class DocumentAuditReport(_WireModel):
     limitations: List[AssessmentLimitation]
     """Document-level assessment limitations. With scope `guide`, a code is one of:
 
-    - `duration-not-resolved`: a duration in years and no `documentDate`, or an end date
-      that cannot be represented.
-    - `duration-not-combined`: differing events, a date and an event, or contributing
-      rules that do not all state a duration.
-    - `basis-not-combined`: several bases, and no concept for them.
+    - `duration-not-resolved`: a rule states a duration in years and there is no
+      `documentDate`, counting it passes the last year a date can name, or the scheme's
+      provenance names no concept for that kind of duration.
+    - `duration-not-combined`: a rule that applies states no duration and its outcome
+      states no end, its outcome states an end other than its duration, or it states a
+      duration and its own outcome does not meet the scheme's provenance `when` though
+      the marking does.
+    - `basis-not-combined`: rules of more than one guide, and no concept for several.
     - `fact-not-written`: the guidance or the record states a fact in a category that no
       output the scheme declares writes, so no text shows it. A fact the scheme infers,
       repairs or fills by default is not reported. The reason names the category.
+
+    Each rule's duration is a fact of its own outcome, and the scheme's rollup combines
+    the outcomes. Where the rollup cannot tell ends apart it keeps every one, and the
+    scheme's own checks judge the surface that writes them. A duration limitation makes
+    the surface that writes the duration not valid, so no valid surface carries an end
+    that could not be worked out.
     """
 
 class ContextResolution(_WireModel):
@@ -2099,7 +2108,7 @@ class GuideBasis(_WireModel):
     """One basis a marking rests on, and the rule that supplied it."""
 
     citation: str
-    """The basis as a marking cites it: the guide's citation, then its word for a rule and
+    """The rule as a marking cites it: the guide's citation, then its word for a rule and
     the rule's reference when the rule has one.
     """
     rule: RuleReference
@@ -2115,9 +2124,15 @@ class RenderedSurface(_WireModel):
     rendered: str
     """The surface rendered in its default view."""
     valid: StrictBool
-    """Whether the surface stands once settled, as `ValidateResult.valid` defines it."""
+    """Whether the surface stands once settled, as `ValidateResult.valid` defines it. A
+    surface that writes a category the scheme's `provenance.duration` records into is
+    not valid while a duration limitation of the audit stands.
+    """
     errors: List[ValidationError]
-    """What the scheme's rules find wrong with the surface."""
+    """What the scheme's rules find wrong with the surface, and, for each duration
+    limitation that stands against a category it writes, an error with `constraintId`
+    `_provenance.duration-not-recorded` whose message is the limitation's reason.
+    """
 
 class GuideComputedRule(_WireModel):
     """A computed rule a compilation activated, and the rules that activated it."""
@@ -2172,8 +2187,10 @@ class GuideCompiledResult(_WireModel):
     the scheme fills there counts, as the scheme's own rendering writes it.
     """
     basis: List[GuideBasis]
-    """Each basis the marking rests on. More than one is the list a scheme's `several`
-    wording points to. Empty when the scheme records none.
+    """Each accepted rule the marking rests on, one entry for each rule, ordered by guide
+    id and version and then by the rule's place in its guide. Empty when the scheme
+    records no basis. What the marking itself records is the scheme's: see
+    `SchemeProvenanceBasisDoc`.
     """
     direct_rules: List[RuleReference] = Field(alias='directRules')
     """Direct rules contributing to the result."""
@@ -2236,8 +2253,10 @@ class GuideScopeCoverage(_WireModel):
     writes, as `GuideCompiledResult.rendered` describes, and its `rendered` is that
     compiled marking's own text. A category default the scheme fills is no part of what
     the compiled marking requires. With no authored marking, every other such fact is
-    missing, and the unit is covered only when there are none. Either way
-    `missingLabels` are spelled as the output writes them.
+    missing, whether or not the compiled marking stands on its own, and the unit is
+    covered only when there are none. Either way `missingLabels` are spelled as the
+    output writes them, and each fact in `missing` carries the source the compiled
+    marking gives it: `guide` for what the guidance states.
     """
 
     scope_id: str = Field(alias='scopeId')
@@ -2251,7 +2270,9 @@ class DocumentGuideAssessment(_WireModel):
     """Guide dimension of a document audit."""
 
     status: Union[Literal['not-evaluated', 'no-findings', 'pending-determination', 'determined-sufficient', 'determined-insufficient'], str]
-    """Conservative status of the determined compilation."""
+    """Conservative status of the determined compilation: `determined-insufficient` when
+    any unit, whole or part, is not covered.
+    """
     guides: List[GuideSummary]
     """Every guide the audit searched, in the order the Context holds them."""
     nomination_count: int = Field(alias='nominationCount')
