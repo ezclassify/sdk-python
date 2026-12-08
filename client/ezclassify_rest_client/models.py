@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@1f0de59e762981f7d55f7b2064ec0a4b462a2ba6bd5dd790163f017f9c4ad6b1. DO NOT EDIT.
+# Code generated from vendored contracts@38f2104e67a1bd8ee4573806d09335bb1d89fc345e866926f0405be9da42edcf. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -2012,11 +2012,12 @@ class GuideNomination(_WireModel):
     one unit belongs to `document`.
     """
     covered: StrictBool
-    """Whether the authored marking of its unit already holds what its rule requires. It is
-    true only when the unit has a marking read in full that covers the rule's outcome on
-    its own, no computed rule's condition names the rule, and the rule states no
-    duration while the scheme records durations. When in doubt it is false and the
-    author is asked.
+    """Whether the authored marking of its unit already meets what its rule requires,
+    decided by the marking alone: it reads in full without errors and its own text
+    states the rule's outcome, value for value and, in a category that rolls up by
+    intersection or a pipeline, no more than it; and no computed rule depends on the
+    rule. A covered finding asks nothing of the author. Accepting it cites the rule,
+    which adds its basis and duration to the record and leaves the marking as it is.
     """
 
 class GuideFindingDetermination(_ClosedOnConstruction):
