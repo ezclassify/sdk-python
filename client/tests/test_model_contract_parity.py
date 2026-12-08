@@ -232,6 +232,7 @@ NO_COMPONENT = {
     "AuditPart",
     "AuditWhole",
     "Confidence",
+    "GuideEditTarget",
     "StructuralViewCategory",
 }
 

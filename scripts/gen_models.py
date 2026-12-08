@@ -110,6 +110,10 @@ MODEL_ORDER = [
     "GuideUnitEvaluation",
     "GuideContentEvaluation",
     "GuideScopeCoverage",
+    "GuideEditTarget",
+    "GuideEdit",
+    "GuideWriteRefusal",
+    "GuideWriteSet",
     "DocumentGuideAssessment",
     "GuideActor",
     "GuideDecisionResult",
@@ -244,6 +248,13 @@ INLINE_SOURCES = {
         "SchemeViewResponse",
         ("properties", "categories", "items"),
     ),
+    # The range of the submitted text an edit replaces; the contract declares it
+    # inline, as the non-null arm of the edit's nullable `target`.
+    "GuideEditTarget": (
+        "openapi",
+        "GuideEdit",
+        ("properties", "target", "anyOf", 0),
+    ),
 }
 
 # Public names whose canonical source is an OpenAPI component under a
@@ -267,6 +278,7 @@ DEFINITION_SOURCES = {"GuideRule", "FixConceptReference"}
 INLINE_TYPES = {
     ("DocumentAuditReport", "wholes"): "List[AuditWhole]",
     ("DocumentAuditReport", "parts"): "List[AuditPart]",
+    ("GuideEdit", "target"): "Optional[GuideEditTarget]",
 }
 
 
@@ -339,7 +351,7 @@ class MissingSchemaSource(LookupError):
     """
 
 
-def descend(value: dict[str, Any], path: tuple[str, ...]) -> dict[str, Any]:
+def descend(value: Any, path: tuple[str | int, ...]) -> dict[str, Any]:
     for key in path:
         value = value[key]
     return value
@@ -562,7 +574,7 @@ class Generator:
                 if kind == "json"
                 else f"components.schemas.{root}"
             )
-            return f"INLINE_SOURCES -> {document}#/{'/'.join(path)}"
+            return f"INLINE_SOURCES -> {document}#/{'/'.join(map(str, path))}"
         if name in DEFINITION_SOURCES:
             return f"DEFINITION_SOURCES -> a JSON Schema definition named {name}"
         if name in COMPONENT_SOURCES:

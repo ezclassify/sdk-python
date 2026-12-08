@@ -21,8 +21,13 @@ from ezclassify_rest_client import (
     ContextAccessDecisionResult,
     GuideActor,
     GuideDeterminationInput,
+    GuideEdit,
+    GuideEditTarget,
     GuideFindingDetermination,
+    GuideWriteRefusal,
+    GuideWriteSet,
 )
+from ezclassify_rest_client import ValidationError as WireValidationError
 
 BASE = "http://localhost:9999"
 ROOT = f"{BASE}/v1/ctx/demo/1.0.0"
@@ -86,7 +91,7 @@ def _audit() -> dict:
             "projectedRequiredWhole": None,
             "determinedWholeCoverage": None,
             "projectedWholeCoverage": None,
-            "proposedWhole": None,
+            "writes": None,
         },
         "limitations": [],
     }
@@ -219,11 +224,6 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
                 "offsetEncoding": "utf-8-bytes",
                 "determined": None,
                 "projected": None,
-                "proposed": {
-                    "status": "raised",
-                    "rendered": "HIGH",
-                    "errors": [],
-                },
             }
         ],
         "limitations": [],
@@ -276,8 +276,6 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
     assert nomination.proposed_rendered == "HIGH"
     assert nomination.scope_id == "document"
     assert nomination.covered is False
-    proposed = result.result.guide_assessment.evaluation.units[0].proposed
-    assert proposed == {"status": "raised", "rendered": "HIGH", "errors": []}
     assert result.result.unmarked_spans[0].scope_id == "unmarked-1"
     assert decision.rules[0].comparisons[0].missing == ["blue"]
 
@@ -617,3 +615,137 @@ def test_decide_refuses_an_answer_without_its_record() -> None:
 def test_the_actor_refuses_an_unknown_keyword() -> None:
     with pytest.raises(ValidationError):
         GuideActor(id="a", name="A", title="Analyst")
+
+
+def _write_set_audit(writes: dict | None) -> ContextDocumentAuditResult:
+    audit = _audit()
+    audit["guideAssessment"]["writes"] = writes
+    return ContextDocumentAuditResult.from_dict(
+        {"resolution": _resolution(), "result": audit}
+    )
+
+
+def test_writable_set_decodes_typed_edits() -> None:
+    result = _write_set_audit(
+        {
+            "writable": True,
+            "edits": [
+                {
+                    "scopeId": "part-1",
+                    "target": {"start": 4, "end": 9},
+                    "replaces": "(LOW)",
+                    "text": "(HIGH)",
+                },
+                {
+                    "scopeId": "unmarked-1",
+                    "target": {"start": 12, "end": 12},
+                    "replaces": "",
+                    "text": "(HIGH) ",
+                },
+            ],
+            "refused": [],
+        }
+    )
+
+    writes = result.result.guide_assessment.writes
+    assert isinstance(writes, GuideWriteSet)
+    assert writes.writable is True
+    assert writes.refused == []
+    replace, insert = writes.edits
+    assert isinstance(replace, GuideEdit)
+    assert isinstance(replace.target, GuideEditTarget)
+    assert (replace.scope_id, replace.target.start, replace.target.end) == (
+        "part-1",
+        4,
+        9,
+    )
+    assert (replace.replaces, replace.text) == ("(LOW)", "(HIGH)")
+    assert insert.target is not None
+    assert insert.target.start == insert.target.end == 12
+    assert insert.replaces == ""
+
+
+def test_refused_set_decodes_typed_refusals_and_no_edits() -> None:
+    result = _write_set_audit(
+        {
+            "writable": False,
+            "edits": [],
+            "refused": [
+                {
+                    "scopeId": "part-2",
+                    "errors": [
+                        {
+                            "constraintId": "_exceeds_whole",
+                            "message": "The part carries more than its whole.",
+                        }
+                    ],
+                }
+            ],
+        }
+    )
+
+    writes = result.result.guide_assessment.writes
+    assert writes is not None
+    assert writes.writable is False
+    assert writes.edits == []
+    refusal = writes.refused[0]
+    assert isinstance(refusal, GuideWriteRefusal)
+    assert refusal.scope_id == "part-2"
+    assert isinstance(refusal.errors[0], WireValidationError)
+    assert refusal.errors[0].constraint_id == "_exceeds_whole"
+
+
+def test_null_writes_means_no_finding_is_accepted() -> None:
+    assert _write_set_audit(None).result.guide_assessment.writes is None
+
+
+def test_edit_with_null_target_is_a_scope_the_host_holds_elsewhere() -> None:
+    result = _write_set_audit(
+        {
+            "writable": True,
+            "edits": [
+                {
+                    "scopeId": "surface:record",
+                    "target": None,
+                    "replaces": "",
+                    "text": "Basis: rule 4.2",
+                }
+            ],
+            "refused": [],
+        }
+    )
+
+    writes = result.result.guide_assessment.writes
+    assert writes is not None
+    edit = writes.edits[0]
+    assert edit.target is None
+    assert edit.replaces == ""
+    assert edit.text == "Basis: rule 4.2"
+
+
+@pytest.mark.parametrize(
+    "mutation",
+    [
+        lambda w: w.pop("writable"),
+        lambda w: w["edits"][0].pop("target"),
+        lambda w: w["edits"][0].update(target={"start": 1}),
+        lambda w: w["edits"][0].update(text=3),
+        lambda w: w.update(writable="true"),
+    ],
+)
+def test_write_set_refuses_a_malformed_member(mutation) -> None:
+    writes = {
+        "writable": True,
+        "edits": [
+            {
+                "scopeId": "part-1",
+                "target": {"start": 0, "end": 1},
+                "replaces": "x",
+                "text": "y",
+            }
+        ],
+        "refused": [],
+    }
+    mutation(writes)
+    with pytest.raises(ValidationError):
+        _write_set_audit(writes)
