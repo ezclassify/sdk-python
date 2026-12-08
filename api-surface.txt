@@ -590,6 +590,7 @@ module ezclassify_rest_client.models
     nomination_count: int = Field(alias='nominationCount')
     projected_required_whole: Optional[GuideCompiledResult] = Field(alias='projectedRequiredWhole')
     projected_whole_coverage: Optional[CoverageReport] = Field(alias='projectedWholeCoverage')
+    proposed_whole: Optional[Dict[str, Any]] = Field(alias='proposedWhole')
     rejected_count: int = Field(alias='rejectedCount')
     status: Union[Literal['not-evaluated', 'no-findings', 'pending-determination', 'determined-sufficient', 'determined-insufficient'], str]
     unit_coverage: List[GuideScopeCoverage] = Field(alias='unitCoverage')
@@ -702,6 +703,7 @@ module ezclassify_rest_client.models
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     rule: RuleReference
+    stated_on: List[str] = Field(alias='statedOn')
   class GuideBreakdownEntry(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
@@ -804,6 +806,7 @@ module ezclassify_rest_client.models
     reason: Optional[str] = None
   class GuideNomination(_WireModel)
     def __init__(self, /, **data: Any) -> None
+    covered: StrictBool
     description: Optional[str] = None
     duration: Optional[Dict[str, Any]] = None
     evidence: List[ContentEvidenceSpan]
@@ -818,6 +821,7 @@ module ezclassify_rest_client.models
     reference: Optional[str] = None
     rule: RuleReference
     rule_name: str = Field(alias='ruleName')
+    scope_id: str = Field(alias='scopeId')
   class GuideRule(_WireModel)
     def __init__(self, /, **data: Any) -> None
     category: Optional[str] = None
@@ -879,11 +883,11 @@ module ezclassify_rest_client.models
     def __init__(self, /, **data: Any) -> None
     determined: Optional[GuideCompiledResult]
     end: int
-    finding_ids: List[str] = Field(alias='findingIds')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
     projected: Optional[GuideCompiledResult]
+    proposed: Optional[Dict[str, Any]]
     scope_id: str = Field(alias='scopeId')
     start: int
   class LabelPresetView(_WireModel)
@@ -959,6 +963,7 @@ module ezclassify_rest_client.models
     result: str
   class RenderedSurface(_WireModel)
     def __init__(self, /, **data: Any) -> None
+    assertions: List[Assertion]
     errors: List[ValidationError]
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     label: str
@@ -1118,6 +1123,7 @@ module ezclassify_rest_client.models
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
+    scope_id: str = Field(alias='scopeId')
     start: int
     text: Optional[str] = None
   class UnreadMark(_WireModel)

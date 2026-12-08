@@ -53,7 +53,14 @@ def _audit() -> dict:
         "wholeValidation": None,
         "parts": [],
         "wholeCoversParts": None,
-        "unmarkedSpans": [{"start": 0, "end": 3, "offsetEncoding": "utf-8-bytes"}],
+        "unmarkedSpans": [
+            {
+                "scopeId": "unmarked-1",
+                "start": 0,
+                "end": 3,
+                "offsetEncoding": "utf-8-bytes",
+            }
+        ],
         "proceduralFlags": ["unmarked-text-present"],
         "overallVerdict": "procedural-gap",
         "vocabulary": None,
@@ -79,6 +86,7 @@ def _audit() -> dict:
             "projectedRequiredWhole": None,
             "determinedWholeCoverage": None,
             "projectedWholeCoverage": None,
+            "proposedWhole": None,
         },
         "limitations": [],
     }
@@ -182,6 +190,8 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
                 "evidence": [_evidence()],
                 "proposedAssertions": [{"categoryId": "level", "conceptId": "HIGH"}],
                 "proposedRendered": "HIGH",
+                "scopeId": "document",
+                "covered": False,
                 "rationale": "Keyword match.",
             }
         ],
@@ -207,9 +217,13 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
                 "start": 0,
                 "end": 9,
                 "offsetEncoding": "utf-8-bytes",
-                "findingIds": ["finding:1"],
                 "determined": None,
                 "projected": None,
+                "proposed": {
+                    "status": "raised",
+                    "rendered": "HIGH",
+                    "errors": [],
+                },
             }
         ],
         "limitations": [],
@@ -260,6 +274,11 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
     assert nomination.reference == "4.2"
     assert nomination.passage.end == 9
     assert nomination.proposed_rendered == "HIGH"
+    assert nomination.scope_id == "document"
+    assert nomination.covered is False
+    proposed = result.result.guide_assessment.evaluation.units[0].proposed
+    assert proposed == {"status": "raised", "rendered": "HIGH", "errors": []}
+    assert result.result.unmarked_spans[0].scope_id == "unmarked-1"
     assert decision.rules[0].comparisons[0].missing == ["blue"]
 
     malformed = _audit()
@@ -383,11 +402,25 @@ def _record() -> dict:
                     "scopeId": "authority",
                     "label": "Authority",
                     "rendered": "Guide 4.2",
+                    "assertions": [
+                        {
+                            "categoryId": "level",
+                            "conceptId": "HIGH",
+                            "confidence": "certain",
+                            "source": "parse",
+                        }
+                    ],
                     "valid": True,
                     "errors": [],
                 }
             ],
-            "basis": [{"rule": _rule(), "citation": "Guide 4.2"}],
+            "basis": [
+                {
+                    "rule": _rule(),
+                    "citation": "Guide 4.2",
+                    "statedOn": ["authority"],
+                }
+            ],
         },
     }
 

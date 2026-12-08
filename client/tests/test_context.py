@@ -3068,6 +3068,7 @@ class TestDocument:
                         },
                         "unmarkedSpans": [
                             {
+                                "scopeId": "unmarked-1",
                                 "start": 20,
                                 "end": 25,
                                 "text": "extra",
