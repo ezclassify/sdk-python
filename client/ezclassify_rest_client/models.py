@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@3371502d52b2cdfa21a413edc10d803c8cf1c6810e99b931811977c568fe6ded. DO NOT EDIT.
+# Code generated from vendored contracts@d54edd9e8c20dfc6f1f7034b05c60d82e1b085675dfd560ef4b2c2d08aa6da14. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -1488,7 +1488,7 @@ class AuditWhole(_WireModel):
 
 class UnmarkedSpan(_WireModel):
     """A document range not governed by an authored marking: the text one part marking
-    would govern, so a host writes one mark per span.
+    would govern.
     """
 
     scope_id: str = Field(alias='scopeId')
@@ -2007,19 +2007,13 @@ class GuideNomination(_WireModel):
     is, as `GuideCompiledResult.rendered` describes.
     """
     scope_id: str = Field(alias='scopeId')
-    """The scope id of the unit its answer writes to: the part or unmarked span that holds
+    """The scope id of the unit the finding is about: the part or unmarked span that holds
     all of its evidence, else `document`. A nomination whose evidence spans more than
     one unit belongs to `document`.
     """
     covered: StrictBool
-    """Whether the authored marking of its unit already meets what its rule requires,
-    decided by the marking alone: it reads in full without errors and its own text
-    states the rule's outcome, value for value and, in a category that rolls up by
-    intersection or a pipeline, no more than it; its whole meets the rule the same way;
-    and no computed rule depends on the rule. With no decision, accepting a covered
-    finding would write no marking anywhere in the document: its write set holds edits
-    for record surfaces only, which add the rule's basis and duration to the record. A
-    finding whose acceptance would change any marking is not covered.
+    """Whether the authored marking of the finding's unit already meets what its rule calls
+    for there. A covered finding is not a question; accepting it cites the rule.
     """
 
 class GuideFindingDetermination(_ClosedOnConstruction):
@@ -2134,10 +2128,6 @@ class GuideBasis(_WireModel):
     """
     rule: RuleReference
     """The rule the basis came from."""
-    stated_on: List[str] = Field(alias='statedOn')
-    """The scope ids of the entries of `surfaces` that write the fact recording this basis.
-    Empty when no surface states it.
-    """
 
 class RenderedSurface(_WireModel):
     """One surface of a marking other than its default, with the facts it holds."""
@@ -2148,8 +2138,6 @@ class RenderedSurface(_WireModel):
     """The surface's display label."""
     rendered: str
     """The surface rendered in its default view."""
-    assertions: List[Assertion]
-    """The facts this surface writes, in print order."""
     valid: StrictBool
     """Whether the surface stands once settled: no entry of `errors` is an error, as
     `ValidateResult.valid` defines it. A surface that writes a category the scheme's
@@ -2202,7 +2190,7 @@ class GuideCompiledResult(_WireModel):
     valid: StrictBool
     """Whether the marking's own text stands: no entry of `errors` is an error, as
     `ValidateResult.valid` defines it. Each entry of `surfaces` carries its own, so a
-    host can write an output that stands while another does not. `detail.process` judges
+    host can tell an output that stands from one that does not. `detail.process` judges
     every fact and keeps every error.
     """
     errors: List[ValidationError]
@@ -2303,75 +2291,6 @@ class GuideScopeCoverage(_WireModel):
     projected_coverage: Optional[CoverageReport] = Field(alias='projectedCoverage')
     """Advisory coverage assuming unresolved nominations are accepted."""
 
-class GuideEditTarget(_WireModel):
-    """GuideEditTarget wire model."""
-
-    start: int
-    """Zero-based UTF-8 byte offset carried as a JSON integer."""
-    end: int
-    """Zero-based UTF-8 byte offset carried as a JSON integer."""
-
-class GuideEdit(_WireModel):
-    """One replacement a host makes in the submitted text so the document states what the
-    accepted guidance requires. An edit touches only its own scope: two marks on one
-    line are two scopes, and the edit for one never rewrites the other.
-    """
-
-    scope_id: str = Field(alias='scopeId')
-    """The scope id of the unit or surface this edit writes."""
-    target: Optional[GuideEditTarget]
-    """The byte range of the submitted text this edit replaces: the mark for a marked part,
-    an insert point for unmarked text, one range for each occurrence of the whole, or an
-    authored record block. `start` equal to `end` inserts. Null when the scope is not in
-    the submitted text, because the host holds it elsewhere, such as a field of its own;
-    the host then writes `text` to that place and `replaces` is empty.
-    """
-    replaces: str
-    """What the submitted text holds at `target`, empty for an insert or a null target. A
-    host applies the edit only while the document still holds this text there; when it
-    does not, the assessment is stale and nothing is written until the host asks again.
-    """
-    text: str
-    """The complete replacement, exactly as it is to stand: the scope written as the scheme
-    writes it in its role, including whatever the scheme's layout puts around a part
-    mark. A host writes it as it is and never adds, removes or rearranges anything in
-    it.
-    """
-
-class GuideWriteRefusal(_WireModel):
-    """A scope the accepted guidance could not be written to safely, and why."""
-
-    scope_id: str = Field(alias='scopeId')
-    """The scope id of the unit or surface that could not be written safely."""
-    errors: List[ValidationError]
-    """Why the scope could not be written."""
-
-class GuideWriteSet(_WireModel):
-    """What a host writes to make the document state what the accepted guidance requires.
-    The set is checked as a whole on the document the edits produce: every part mark
-    reads in full and is valid beside the whole that will stand, the whole covers every
-    part that will stand whether authored or written, every scope holds the accepted
-    guidance's minimum, the record surfaces the guidance requires are present and valid,
-    and nothing the author wrote is lost. The only loss allowed is a list in a category
-    that rolls up by intersection, narrowed to a non-empty subset by accepted guidance.
-
-    The set never lowers a marking. An accepted finding that cannot write a lower
-    marking leaves what the author wrote in place, and a host that withdraws what it
-    wrote restores its own text, never the author's.
-    """
-
-    writable: StrictBool
-    """Whether every edit is safe to apply together. True: apply every edit. False: apply
-    none, because one scope could not be written safely, and show `refused`.
-    """
-    edits: List[GuideEdit]
-    """The edits to apply. Empty when nothing needs writing, and always empty when not
-    writable.
-    """
-    refused: List[GuideWriteRefusal]
-    """The scopes that could not be written, with the reason for each. Empty when writable.
-    """
-
 class DocumentGuideAssessment(_WireModel):
     """Guide dimension of a document audit."""
 
@@ -2409,10 +2328,6 @@ class DocumentGuideAssessment(_WireModel):
     projected_whole_coverage: Optional[CoverageReport] = Field(alias='projectedWholeCoverage')
     """Authored whole coverage of the projected requirement, compared as
     `determinedWholeCoverage` is.
-    """
-    writes: Optional[GuideWriteSet]
-    """What a host writes to make the document state what the accepted guidance requires.
-    Null when no finding is accepted.
     """
 
 class GuideActor(_ClosedOnConstruction):
@@ -2879,7 +2794,7 @@ class ContextDocumentDecisionResult(_WireModel):
 
 
 # Resolve postponed references after every generated declaration exists.
-for _model_name in ['ArtifactReference', 'RuleReference', 'AssertionReference', 'AccessOperand', 'AccessComparisonResult', 'AccessRuleActivation', 'Assertion', 'ValidationError', 'EngineWarning', 'FixConceptReference', 'Fix', 'Change', 'ConceptColor', 'ValidateResult', 'ProcessResult', 'TraceEntry', 'TraceRepair', 'TraceValidationIssue', 'TraceInference', 'ExplanationTrace', 'Suggestion', 'AggregateResult', 'DiffResult', 'ScanMatch', 'ScanLimits', 'UnreadMark', 'ScanResponseBody', 'AccessRuleResult', 'AccessDecision', 'GuideRule', 'GuideScanSpan', 'GuideScanResult', 'GuideBreakdownEntry', 'EvaluationResult', 'CoverageReport', 'ConceptDescription', 'Notice', 'SuggestResult', 'AccessRuleDescription', 'AccessRequirementsDescription', 'ConceptView', 'StructuralViewCategory', 'StructuralView', 'MarkingValidation', 'AuditWhole', 'UnmarkedSpan', 'AuditPart', 'Term', 'ReferenceSurfaceLabel', 'MarkingColorRule', 'SchemeSummary', 'CategoryView', 'FormatView', 'LabelPresetView', 'SchemeScope', 'DocumentAuditReport', 'ContextResolution', 'AssessmentLimitation', 'ContentEvidenceSpan', 'GuideSummary', 'DocumentPassage', 'GuideNomination', 'GuideFindingDetermination', 'ManualGuideSelectionInput', 'ManualGuideSelection', 'GuideDeterminationInput', 'GuideRuleSelection', 'GuideFactReference', 'AssertionSupport', 'GuideBasis', 'RenderedSurface', 'GuideComputedRule', 'GuideCompiledDetail', 'GuideCompiledResult', 'GuideUnitEvaluation', 'GuideContentEvaluation', 'GuideScopeCoverage', 'GuideEditTarget', 'GuideEdit', 'GuideWriteRefusal', 'GuideWriteSet', 'DocumentGuideAssessment', 'GuideActor', 'GuideDecisionResult', 'GuideDecisionRecord', 'DocumentDecisionResult', 'DocumentResponseCounts', 'DocumentResponseProjection', 'RenderResponse', 'ContextSchemeProcessResult', 'ContextSchemeValidateResult', 'ContextSchemeExplainResult', 'ContextSchemeSuggestResult', 'ContextSchemeSuggestForCategoriesResult', 'ContextSchemeAggregateResult', 'ContextSchemeScanResult', 'ContextSchemeRenderResult', 'ContextSchemeCoverageResult', 'ContextSchemeConceptDescriptionResult', 'ContextSchemeDiffResult', 'ContextSchemeNoticesResult', 'ContextSchemeViewResult', 'ContextGuideScanResult', 'ContextGuideEvaluationResult', 'ContextGuideViewResult', 'ContextAccessDecisionResult', 'ContextAccessRequirementsResult', 'CtxAccessRulesResponseBody', '_HealthResponse', '_CtxListResponseBody', '_CtxVersionsResponseBody', 'ContextComponent', 'ContextSchemeDescriptor', 'ContextDescription', 'ContextCrosswalkTranslationResult', 'CtxCrosswalkDescribeResponseBody', 'ContextDocumentAuditResult', 'ContextDocumentDecisionResult']:
+for _model_name in ['ArtifactReference', 'RuleReference', 'AssertionReference', 'AccessOperand', 'AccessComparisonResult', 'AccessRuleActivation', 'Assertion', 'ValidationError', 'EngineWarning', 'FixConceptReference', 'Fix', 'Change', 'ConceptColor', 'ValidateResult', 'ProcessResult', 'TraceEntry', 'TraceRepair', 'TraceValidationIssue', 'TraceInference', 'ExplanationTrace', 'Suggestion', 'AggregateResult', 'DiffResult', 'ScanMatch', 'ScanLimits', 'UnreadMark', 'ScanResponseBody', 'AccessRuleResult', 'AccessDecision', 'GuideRule', 'GuideScanSpan', 'GuideScanResult', 'GuideBreakdownEntry', 'EvaluationResult', 'CoverageReport', 'ConceptDescription', 'Notice', 'SuggestResult', 'AccessRuleDescription', 'AccessRequirementsDescription', 'ConceptView', 'StructuralViewCategory', 'StructuralView', 'MarkingValidation', 'AuditWhole', 'UnmarkedSpan', 'AuditPart', 'Term', 'ReferenceSurfaceLabel', 'MarkingColorRule', 'SchemeSummary', 'CategoryView', 'FormatView', 'LabelPresetView', 'SchemeScope', 'DocumentAuditReport', 'ContextResolution', 'AssessmentLimitation', 'ContentEvidenceSpan', 'GuideSummary', 'DocumentPassage', 'GuideNomination', 'GuideFindingDetermination', 'ManualGuideSelectionInput', 'ManualGuideSelection', 'GuideDeterminationInput', 'GuideRuleSelection', 'GuideFactReference', 'AssertionSupport', 'GuideBasis', 'RenderedSurface', 'GuideComputedRule', 'GuideCompiledDetail', 'GuideCompiledResult', 'GuideUnitEvaluation', 'GuideContentEvaluation', 'GuideScopeCoverage', 'DocumentGuideAssessment', 'GuideActor', 'GuideDecisionResult', 'GuideDecisionRecord', 'DocumentDecisionResult', 'DocumentResponseCounts', 'DocumentResponseProjection', 'RenderResponse', 'ContextSchemeProcessResult', 'ContextSchemeValidateResult', 'ContextSchemeExplainResult', 'ContextSchemeSuggestResult', 'ContextSchemeSuggestForCategoriesResult', 'ContextSchemeAggregateResult', 'ContextSchemeScanResult', 'ContextSchemeRenderResult', 'ContextSchemeCoverageResult', 'ContextSchemeConceptDescriptionResult', 'ContextSchemeDiffResult', 'ContextSchemeNoticesResult', 'ContextSchemeViewResult', 'ContextGuideScanResult', 'ContextGuideEvaluationResult', 'ContextGuideViewResult', 'ContextAccessDecisionResult', 'ContextAccessRequirementsResult', 'CtxAccessRulesResponseBody', '_HealthResponse', '_CtxListResponseBody', '_CtxVersionsResponseBody', 'ContextComponent', 'ContextSchemeDescriptor', 'ContextDescription', 'ContextCrosswalkTranslationResult', 'CtxCrosswalkDescribeResponseBody', 'ContextDocumentAuditResult', 'ContextDocumentDecisionResult']:
     globals()[_model_name].model_rebuild()
 del _model_name
 
@@ -3297,16 +3212,14 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                    ('determinedRequiredWhole', True),
                                    ('projectedRequiredWhole', True),
                                    ('determinedWholeCoverage', True),
-                                   ('projectedWholeCoverage', True),
-                                   ('writes', True)],
+                                   ('projectedWholeCoverage', True)],
                              'p': {'guides': {'i': 'GuideSummary'},
                                    'evaluation': 'GuideContentEvaluation',
                                    'unitCoverage': {'i': 'GuideScopeCoverage'},
                                    'determinedRequiredWhole': 'GuideCompiledResult',
                                    'projectedRequiredWhole': 'GuideCompiledResult',
                                    'determinedWholeCoverage': 'CheckCoverageResult',
-                                   'projectedWholeCoverage': 'CheckCoverageResult',
-                                   'writes': 'GuideWriteSet'}},
+                                   'projectedWholeCoverage': 'CheckCoverageResult'}},
  'DocumentMarkingRequirements': {'r': [('whole', False), ('part', False)]},
  'DocumentPartAssessment': {'r': [('marking', False),
                                   ('start', False),
@@ -3380,7 +3293,7 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                       'headers': {'i': 'FormatHeaderAssociation'},
                       'syntax': 'FormatSyntax'}},
  'GuideActor': {'r': [('id', False), ('name', False)]},
- 'GuideBasis': {'r': [('citation', False), ('rule', False), ('statedOn', False)],
+ 'GuideBasis': {'r': [('citation', False), ('rule', False)],
                 'p': {'rule': 'RuleReference'}},
  'GuideBreakdownEntry': {'r': [('rule', False),
                                ('outcome', False),
@@ -3459,11 +3372,6 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
  'GuideDeterminationInput': {'r': [('findings', False), ('manualSelections', False)],
                              'p': {'findings': {'i': 'GuideFindingDetermination'},
                                    'manualSelections': {'i': 'ManualGuideSelectionInput'}}},
- 'GuideEdit': {'r': [('scopeId', False),
-                     ('target', True),
-                     ('replaces', False),
-                     ('text', False)],
-               'p': {'target': {'r': [('start', False), ('end', False)]}}},
  'GuideFactReference': {'r': [('kind', False), ('factId', False)]},
  'GuideFindingDetermination': {'r': [('findingId', False), ('decision', False)]},
  'GuideMatchSpec': {'r': [('type', False)]},
@@ -3548,11 +3456,6 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                           'r': [('operator', False)]},
                          {'k': 'object', 's': 'GuideWhen'}]},
  'GuideWhenTest': {'r': [('operator', False)]},
- 'GuideWriteRefusal': {'r': [('scopeId', False), ('errors', False)],
-                       'p': {'errors': {'i': 'ValidationError'}}},
- 'GuideWriteSet': {'r': [('writable', False), ('edits', False), ('refused', False)],
-                   'p': {'edits': {'i': 'GuideEdit'},
-                         'refused': {'i': 'GuideWriteRefusal'}}},
  'HealthResponse': {'r': [('status', False),
                           ('engineVersion', False),
                           ('engineSha', False),
@@ -3684,11 +3587,9 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
  'RenderedSurface': {'r': [('scopeId', False),
                            ('label', False),
                            ('rendered', False),
-                           ('assertions', False),
                            ('valid', False),
                            ('errors', False)],
-                     'p': {'assertions': {'i': 'Assertion'},
-                           'errors': {'i': 'ValidationError'}}},
+                     'p': {'errors': {'i': 'ValidationError'}}},
  'RuleReference': {'r': [('artifact', False), ('ruleId', False), ('ruleDigest', False)],
                    'p': {'artifact': 'ArtifactReference'}},
  'RuleWhen': {'u': [{'k': 'array'},
@@ -3911,9 +3812,6 @@ _MODEL_SHAPES: Dict[str, str] = {
     'GuideUnitEvaluation': 'GuideUnitEvaluation',
     'GuideContentEvaluation': 'GuideContentEvaluation',
     'GuideScopeCoverage': 'GuideScopeCoverage',
-    'GuideEdit': 'GuideEdit',
-    'GuideWriteRefusal': 'GuideWriteRefusal',
-    'GuideWriteSet': 'GuideWriteSet',
     'DocumentGuideAssessment': 'DocumentGuideAssessment',
     'GuideActor': 'GuideActor',
     'GuideDecisionResult': 'GuideDecisionResult',
