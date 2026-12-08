@@ -110,10 +110,6 @@ MODEL_ORDER = [
     "GuideUnitEvaluation",
     "GuideContentEvaluation",
     "GuideScopeCoverage",
-    "GuideEditTarget",
-    "GuideEdit",
-    "GuideWriteRefusal",
-    "GuideWriteSet",
     "DocumentGuideAssessment",
     "GuideActor",
     "GuideDecisionResult",
@@ -248,13 +244,6 @@ INLINE_SOURCES = {
         "SchemeViewResponse",
         ("properties", "categories", "items"),
     ),
-    # The range of the submitted text an edit replaces; the contract declares it
-    # inline, as the non-null arm of the edit's nullable `target`.
-    "GuideEditTarget": (
-        "openapi",
-        "GuideEdit",
-        ("properties", "target", "anyOf", 0),
-    ),
 }
 
 # Public names whose canonical source is an OpenAPI component under a
@@ -278,7 +267,6 @@ DEFINITION_SOURCES = {"GuideRule", "FixConceptReference"}
 INLINE_TYPES = {
     ("DocumentAuditReport", "wholes"): "List[AuditWhole]",
     ("DocumentAuditReport", "parts"): "List[AuditPart]",
-    ("GuideEdit", "target"): "Optional[GuideEditTarget]",
 }
 
 

@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const generator = resolve(root, 'scripts/gen_models.py')
-const expectedGeneratorHash = '307e6e876d8b6ef0a58d86673dc008f521c9dbfd2e21a638c586387500ea2ed1'
+const expectedGeneratorHash = 'e61999119c3d476ef52bd96626c2e92cb9a10ec264b43b9de4bdfeb369c1137d'
 const actualGeneratorHash = createHash('sha256').update(readFileSync(generator)).digest('hex')
 if (actualGeneratorHash !== expectedGeneratorHash) {
   throw new Error(`gen_models.py hash mismatch: expected ${expectedGeneratorHash}, got ${actualGeneratorHash}`)
