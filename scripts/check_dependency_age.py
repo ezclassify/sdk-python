@@ -21,30 +21,45 @@ so a shared prefix proves nothing: any other ``ezclassify-*`` name is checked
 like every third-party distribution.
 
 The gate judges what a change brings into the tree. A version inside the
-window that the base lockfile already holds is not entering in this change and
-is admitted without an advisory query. The base lockfile is the same file at
-the merge base of HEAD and the base ref (``--base-ref``; the ref's own tip
-when a shallow history has no merge base). With no base ref given, a GitHub
-Actions run finds its own: ``GITHUB_BASE_REF`` for a pull request, the ``before``
-commit of ``GITHUB_EVENT_PATH`` for a push, fetched alone at depth 1 when the
-checkout does not hold it and compared as its tip. The entry is the same when the version matches and the
-recorded hashes match; a lockfile that records no hashes identifies a version
-by its pin alone, and a file that gains or loses hashes is not the same entry.
+window that the lockfile's own base already holds is not entering in this
+change and is admitted without an advisory query. The base is the same file at
+the merge base of HEAD and the base ref (``--base-ref``; the ref's own tip when
+a shallow history has no merge base). With no base ref given, a GitHub Actions
+run reads its base from the event file at ``GITHUB_EVENT_PATH`` alone:
+``pull_request.base.sha`` for a pull request, ``before`` for a push. That exact
+commit is used, fetched alone at depth 1 when the checkout does not hold it, so
+the base branch moving on cannot change what is compared. A lockfile outside
+any repository, such as a generated freeze file, has no base. The entry is the
+same when the version and the recorded ``--hash=`` values match. Requirement
+files that record no hashes identify a version by its pin alone; a file that
+gains or loses hashes is not the same entry.
 
-A version inside the window is otherwise admitted when it is a security fix for
-the version it replaces. The replaced versions are the ones the base locks for
-that distribution and this lockfile no longer does. OSV is asked about the
-replaced versions and the new one; the new version is admitted when the old
-ones carry at least one advisory and the new one carries none. Withdrawn
-advisories are ignored, and OSV is asked only about versions inside the window.
-Each admitted fix is printed with the old and new versions and the advisory ids.
+A version inside the window is otherwise admitted only on affirmative evidence
+that it is a security fix. The replaced versions are the ones the same lockfile
+held on the base and no longer holds. For each, OSV records are read (a record
+without ``affected`` is completed from ``/v1/vulns/{id}`` and validated like a
+query record) and withdrawn ones are dropped. An advisory counts when an
+``affected`` entry names this distribution and PyPI and contains the replaced
+version, by the gate's own evaluation of ``versions`` and of ECOSYSTEM ranges
+under PEP 440 ordering. There must be at least one, and for every one the proof
+is the ``fixed`` event that closes the interval containing the replaced version,
+at or below the new version. An open interval, a ``last_affected`` or ``limit``
+event, a range the gate cannot evaluate, or a new version that falls inside any
+range or ``versions`` list of any entry for the distribution leaves the version
+refused. The new version must itself have no active advisory. Each admitted fix
+is printed with the replaced versions and each advisory id with the fixed
+version that covers the new version.
+
+PEP 440 is implemented here as a subset: epoch, release, pre, post and dev
+segments. A version with a local segment or any other form does not parse, and a
+version that does not parse can prove nothing.
 
 The gate fails closed. A registry that cannot be read, a version with no
 upload time, a requirement that is not pinned with ``==`` and a run that
 exceeds its overall time bound each fail it, and every offender is listed with
 the time it clears the window. A new distribution, an unreadable base lockfile,
-a missing base ref and an advisory source that cannot answer leave a young
-version refused.
+a missing base and an advisory source that cannot answer or answers in a shape
+other than the documented one leave a young version refused.
 
 Usage::
 
@@ -273,31 +288,32 @@ def _git(directory: Path, *args: str) -> str:
 def discover_base_commit(directory: Path) -> str | None:
     """The commit this run is compared against when no base was given, or None.
 
-    Found from the GitHub Actions environment. A pull request run names its
-    target branch in ``GITHUB_BASE_REF``; a push run carries the previous tip as
-    ``before`` in the event file, which is all zeros for a new branch. The
-    default shallow checkout holds neither commit, so it is fetched alone, at
-    depth 1.
+    Read from the GitHub Actions event file only: ``pull_request.base.sha`` for
+    a pull request, ``before`` for a push (all zeros for a new branch). That
+    exact commit is the base, not the moving tip of the target branch. The
+    default shallow checkout does not hold it, so it is fetched alone at depth
+    1, and it must be readable afterwards.
     """
     try:
-        branch = os.environ.get("GITHUB_BASE_REF")
-        if branch:
-            _git(directory, "fetch", "--no-tags", "--depth=1", "origin", branch)
-            return _git(directory, "rev-parse", "FETCH_HEAD^{commit}").strip()
         event_path = os.environ.get("GITHUB_EVENT_PATH")
         if not event_path:
             return None
         event = json.loads(Path(event_path).read_text(encoding="utf-8"))
-        before = event.get("before") if isinstance(event, dict) else None
-        if not isinstance(before, str) or not re.fullmatch(r"[0-9a-f]{40,64}", before):
+        if not isinstance(event, dict):
             return None
-        if set(before) == {"0"}:
+        pull_request = event.get("pull_request")
+        base = pull_request.get("base") if isinstance(pull_request, dict) else None
+        sha = base.get("sha") if isinstance(base, dict) else event.get("before")
+        if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40,64}", sha):
+            return None
+        if set(sha) == {"0"}:
             return None
         try:
-            _git(directory, "cat-file", "-e", f"{before}^{{commit}}")
+            _git(directory, "cat-file", "-e", f"{sha}^{{commit}}")
         except subprocess.CalledProcessError:
-            _git(directory, "fetch", "--no-tags", "--depth=1", "origin", before)
-        return before
+            _git(directory, "fetch", "--no-tags", "--depth=1", "origin", sha)
+            _git(directory, "cat-file", "-e", f"{sha}^{{commit}}")
+        return sha
     except (OSError, ValueError, subprocess.SubprocessError):
         return None
 
@@ -340,69 +356,361 @@ def read_base_lockfile(
         return None
 
 
-def fetch_advisory_ids(
-    advisory_api: str, name: str, version: str, deadline: float
-) -> set[str]:
-    """Ids of the advisories OSV records against one exact version, withdrawn ones
-    left out. An answer that is not the documented shape raises, so a broken
-    source can never read as "no advisories"."""
-    what = f"advisories for {name}=={version}"
-    url = f"{advisory_api}/v1/query"
+# --- PEP 440 ordering, the subset the gate needs ---
+
+_PEP440 = re.compile(
+    r"""
+    v?
+    (?:(?P<epoch>[0-9]+)!)?
+    (?P<release>[0-9]+(?:\.[0-9]+)*)
+    (?P<pre>[-_.]?(?P<pre_l>alpha|a|beta|b|preview|pre|c|rc)[-_.]?(?P<pre_n>[0-9]+)?)?
+    (?P<post>-(?P<post_n1>[0-9]+)|[-_.]?(?P<post_l>post|rev|r)[-_.]?(?P<post_n2>[0-9]+)?)?
+    (?P<dev>[-_.]?dev[-_.]?(?P<dev_n>[0-9]+)?)?
+    """,
+    re.VERBOSE | re.IGNORECASE,
+)
+_PRE_RANK = {"a": 0, "alpha": 0, "b": 1, "beta": 1}
+# introduced: "0" sorts below every version.
+ZERO_KEY: tuple = (-1,)
+
+
+def parse_version(text: object) -> tuple | None:
+    """A sortable key for a PEP 440 version, or None when it does not parse.
+
+    Local segments (``+local``) and anything outside the subset do not parse.
+    """
+    if not isinstance(text, str):
+        return None
+    match = _PEP440.fullmatch(text.strip())
+    if match is None:
+        return None
+    release = [int(part) for part in match["release"].split(".")]
+    while len(release) > 1 and release[-1] == 0:
+        release.pop()
+    pre = None
+    if match["pre"] is not None:
+        letter = match["pre_l"].lower()
+        pre = (_PRE_RANK.get(letter, 2), int(match["pre_n"] or 0))
+    post = None
+    if match["post"] is not None:
+        post = int(match["post_n1"] or match["post_n2"] or 0)
+    dev = int(match["dev_n"] or 0) if match["dev"] is not None else None
+    if pre is None and post is None and dev is not None:
+        pre_key: tuple = (-1, 0)
+    elif pre is None:
+        pre_key = (3, 0)
+    else:
+        pre_key = pre
+    return (
+        int(match["epoch"] or 0),
+        tuple(release),
+        pre_key,
+        (0, 0) if post is None else (1, post),
+        (1, 0) if dev is None else (0, dev),
+    )
+
+
+# --- OSV advisories ---
+
+
+def _post_or_get_json(
+    url: str, what: str, deadline: float, body: dict[str, object] | None = None
+) -> object:
+    """One JSON request with the per-request timeout and the run's overall bound."""
+    remaining = deadline - time.monotonic()
+    if remaining <= 0:
+        raise GateError(f"ran out of time reading {what}")
     if urllib.parse.urlparse(url).scheme not in {"http", "https"}:
-        raise GateError(f"Advisory source {advisory_api} is not an http(s) URL.")
-    ids: set[str] = set()
+        raise GateError(f"{url} is not an http(s) URL.")
+    request = urllib.request.Request(  # noqa: S310  # scheme checked above
+        url,
+        data=None if body is None else json.dumps(body).encode(),
+        headers={} if body is None else {"content-type": "application/json"},
+        method="GET" if body is None else "POST",
+    )
+    try:
+        with urllib.request.urlopen(  # noqa: S310
+            request, timeout=min(REQUEST_TIMEOUT_SECONDS, remaining)
+        ) as response:
+            return json.load(response)
+    except (OSError, ValueError) as cause:
+        raise GateError(f"could not read {what}: {cause}") from cause
+
+
+def _is_object(value: object) -> bool:
+    return isinstance(value, dict)
+
+
+def _check_record(record: dict, malformed: str) -> bool:
+    """Validate a record's ``affected`` and ``withdrawn``; True when withdrawn."""
+    affected = record.get("affected")
+    if affected is not None and (
+        not isinstance(affected, list) or not all(_is_object(a) for a in affected)
+    ):
+        raise GateError(f"{malformed}: {record['id']} has a malformed affected list")
+    if "withdrawn" in record:
+        if not isinstance(record["withdrawn"], str):
+            raise GateError(
+                f"{malformed}: {record['id']} has a malformed withdrawn time"
+            )
+        return True
+    return False
+
+
+def fetch_advisories(
+    advisory_api: str, name: str, version: str, deadline: float, complete: bool
+) -> list[dict]:
+    """Active OSV records against one exact version, withdrawn ones left out.
+
+    The answer is validated as the documented envelope; any other shape, a bad
+    continuation token or more pages than ``MAX_ADVISORY_PAGES`` raises, so a
+    broken or partial source can never read as "no advisories". With
+    ``complete``, a record without ``affected`` is replaced by its
+    ``/v1/vulns/{id}`` record, which is validated the same way and whose own
+    withdrawal status decides.
+    """
+    what = f"advisories for {name}=={version}"
+    malformed = f"{advisory_api} sent a malformed answer for {what}"
+    records: list[dict] = []
     page_token: str | None = None
     for _ in range(MAX_ADVISORY_PAGES):
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise GateError(f"ran out of time reading {what}")
         query: dict[str, object] = {
             "version": version,
             "package": {"name": normalize(name), "ecosystem": OSV_ECOSYSTEM},
         }
         if page_token is not None:
             query["page_token"] = page_token
-        request = urllib.request.Request(  # noqa: S310  # scheme checked above
-            url,
-            data=json.dumps(query).encode(),
-            headers={"content-type": "application/json"},
-            method="POST",
-        )
-        try:
-            with urllib.request.urlopen(  # noqa: S310
-                request, timeout=min(REQUEST_TIMEOUT_SECONDS, remaining)
-            ) as response:
-                document = json.load(response)
-        except (OSError, ValueError) as cause:
-            raise GateError(f"could not read {what}: {cause}") from cause
-        vulns = document.get("vulns", []) if isinstance(document, dict) else None
-        if not isinstance(vulns, list):
-            raise GateError(f"{advisory_api} sent a malformed answer for {what}")
-        for vuln in vulns:
-            vuln_id = vuln.get("id") if isinstance(vuln, dict) else None
-            if not isinstance(vuln_id, str):
-                raise GateError(
-                    f"{advisory_api} sent an advisory without an id for {what}"
+        document = _post_or_get_json(f"{advisory_api}/v1/query", what, deadline, query)
+        if not isinstance(document, dict):
+            raise GateError(f"{malformed}: the body is not an object")
+        vulns = document.get("vulns")
+        if vulns is not None and not isinstance(vulns, list):
+            raise GateError(f"{malformed}: vulns is not an array")
+        for vuln in vulns or []:
+            if (
+                not isinstance(vuln, dict)
+                or not isinstance(vuln.get("id"), str)
+                or not vuln["id"]
+            ):
+                raise GateError(f"{malformed}: an advisory has no string id")
+            records.append(vuln)
+        if "next_page_token" not in document:
+            active: list[dict] = []
+            for record in records:
+                if _check_record(record, malformed):
+                    continue
+                if record.get("affected") is not None or not complete:
+                    active.append(record)
+                    continue
+                detail = _post_or_get_json(
+                    f"{advisory_api}/v1/vulns/{urllib.parse.quote(record['id'], safe='')}",
+                    f"advisory {record['id']}",
+                    deadline,
                 )
-            if "withdrawn" not in vuln:
-                ids.add(vuln_id)
-        page_token = document.get("next_page_token")
+                if not isinstance(detail, dict) or detail.get("id") != record["id"]:
+                    raise GateError(
+                        f"{advisory_api} sent a malformed record for advisory {record['id']}"
+                    )
+                if detail.get("affected") is None:
+                    raise GateError(f"{malformed}: {record['id']} has no affected list")
+                if not _check_record(detail, malformed):
+                    active.append(detail)
+            return active
+        page_token = document["next_page_token"]
         if not isinstance(page_token, str) or page_token == "":
-            return ids
+            raise GateError(f"{malformed}: next_page_token is not a non-empty string")
     raise GateError(
-        f"{advisory_api} sent more than {MAX_ADVISORY_PAGES} pages for {what}"
+        f"{advisory_api} sent more than {MAX_ADVISORY_PAGES} pages for {what}, "
+        "so the list is incomplete"
     )
+
+
+def _parse_events(events: object) -> list[tuple[str, tuple, str]] | None:
+    """Range events as ``(kind, key, text)`` in OSV order, or None when the range
+    gives no usable evidence (``last_affected``, ``limit``, an unparseable
+    version, a shape other than single-key events, or no ``introduced``)."""
+    if not isinstance(events, list):
+        return None
+    parsed: list[tuple[str, tuple, str]] = []
+    for event in events:
+        if not isinstance(event, dict) or len(event) != 1:
+            return None
+        kind, text = next(iter(event.items()))
+        if kind not in {"introduced", "fixed"} or not isinstance(text, str):
+            return None
+        if kind == "introduced" and text == "0":
+            parsed.append((kind, ZERO_KEY, text))
+            continue
+        key = parse_version(text)
+        if key is None:
+            return None
+        parsed.append((kind, key, text))
+    if not any(kind == "introduced" for kind, _, _ in parsed):
+        return None
+    return sorted(parsed, key=lambda e: (e[1], e[0] == "fixed"))
+
+
+def _affected_by(events: list[tuple[str, tuple, str]], version: tuple) -> bool:
+    """OSV's range evaluation: affected from an ``introduced``, clear from a ``fixed``."""
+    affected = False
+    for kind, key, _ in events:
+        if key > version:
+            break
+        affected = kind == "introduced"
+    return affected
+
+
+def judge_advisory(
+    record: dict, name: str, replaced_text: str, candidate_text: str
+) -> tuple[str, str | None]:
+    """What one complete record says about a replaced version and its candidate.
+
+    Returns ``("unproven", None)`` when the record cannot settle the question,
+    ``("unrelated", None)`` when every entry for this package evaluates and none
+    contains the replaced version, and ``("fixed", text)`` otherwise, ``text``
+    being the greatest ``fixed`` version that closes an interval containing the
+    replaced version and sits at or below the candidate. A fix that closes a
+    different interval proves a different transition and is not credited.
+    """
+    replaced = parse_version(replaced_text)
+    candidate = parse_version(candidate_text)
+    if replaced is None or candidate is None:
+        return "unproven", None
+    related = False
+    closing: tuple[tuple, str] | None = None
+    for affected in record.get("affected") or []:
+        package = affected.get("package")
+        if (
+            not isinstance(package, dict)
+            or not isinstance(package.get("name"), str)
+            or normalize(package["name"]) != normalize(name)
+            or package.get("ecosystem") != OSV_ECOSYSTEM
+        ):
+            continue
+        listed = affected.get("versions", [])
+        ranges = affected.get("ranges", [])
+        if not isinstance(listed, list) or not isinstance(ranges, list):
+            return "unproven", None
+        if any(parse_version(v) == candidate or v == candidate_text for v in listed):
+            return "unproven", None
+        contains = any(
+            parse_version(v) == replaced or v == replaced_text for v in listed
+        )
+        fixed_by_range = True
+        intervals = False
+        evaluable = False
+        for range_ in ranges:
+            if not isinstance(range_, dict) or range_.get("type") != "ECOSYSTEM":
+                # GIT carries commit hashes and says nothing about versions; any
+                # other type is a range this gate cannot evaluate.
+                if isinstance(range_, dict) and range_.get("type") == "GIT":
+                    continue
+                return "unproven", None
+            events = _parse_events(range_.get("events"))
+            if events is None:
+                return "unproven", None
+            evaluable = True
+            if _affected_by(events, candidate):
+                return "unproven", None
+            if not _affected_by(events, replaced):
+                continue
+            contains = True
+            intervals = True
+            end = next((e for e in events if e[1] > replaced), None)
+            if end is None or end[0] != "fixed" or end[1] > candidate:
+                fixed_by_range = False
+            elif closing is None or end[1] > closing[0]:
+                closing = (end[1], end[2])
+        if not contains and not evaluable and not listed:
+            # Nothing here can place the replaced version (for example only GIT ranges).
+            return "unproven", None
+        if not contains:
+            continue
+        related = True
+        if not intervals or not fixed_by_range:
+            return "unproven", None
+    if not related:
+        return "unrelated", None
+    if closing is None:
+        return "unproven", None
+    return "fixed", closing[1]
+
+
+# --- Admission inside the window ---
+
+_ARTIFACT = tuple[str, frozenset[str]]
+
+
+def _artifact(requirement: Requirement) -> _ARTIFACT:
+    return (requirement.version, requirement.hashes)
+
+
+def judge_young(
+    requirement: Requirement,
+    base: list[Requirement] | None,
+    current: list[Requirement],
+    advisory_api: str,
+    deadline: float,
+) -> tuple[str, object]:
+    """Judge one young pin inside one lockfile against that lockfile's own base.
+
+    Returns ``("unchanged", None)``, ``("fix", (replaced, fixes))`` with
+    ``fixes`` mapping advisory id to its covering fixed version,
+    ``("refuse", None)``, or ``("unconfirmed", reason)`` when the advisory source
+    could not say.
+    """
+    key = normalize(requirement.name)
+    if base is None:
+        return "refuse", None
+    held = [entry for entry in base if normalize(entry.name) == key]
+    if any(_artifact(entry) == _artifact(requirement) for entry in held):
+        return "unchanged", None
+    if parse_version(requirement.version) is None:
+        return "refuse", None
+    still = {_artifact(e) for e in current if normalize(e.name) == key}
+    replaced = sorted(
+        {e.version for e in held if _artifact(e) not in still} - {requirement.version}
+    )
+    if not replaced or any(parse_version(v) is None for v in replaced):
+        return "refuse", None
+    try:
+        fixes: dict[str, str] = {}
+        for version in replaced:
+            for record in fetch_advisories(
+                advisory_api, requirement.name, version, deadline, True
+            ):
+                verdict, fixed = judge_advisory(
+                    record, requirement.name, version, requirement.version
+                )
+                if verdict == "unrelated":
+                    continue
+                if verdict == "unproven" or fixed is None:
+                    return "refuse", None
+                fixes[record["id"]] = fixed
+        if not fixes:
+            return "refuse", None
+        if fetch_advisories(
+            advisory_api, requirement.name, requirement.version, deadline, False
+        ):
+            return "refuse", None
+        return "fix", (replaced, fixes)
+    except GateError as error:
+        return (
+            "unconfirmed",
+            f"the advisory source could not confirm a security fix: {error}",
+        )
 
 
 def admit_young(
     young: list[tuple[Requirement, datetime]],
-    current: dict[str, set[str]],
+    by_source: dict[Path, list[Requirement]],
     base_ref: str | None,
     advisory_api: str,
     deadline: float,
     days: float,
 ) -> tuple[list[str], list[str], list[str], int]:
-    """Judge each young version against the base lockfile.
+    """Judge each young version, in each lockfile that holds it, against that
+    lockfile's own base. It is admitted only when every one of them admits it.
 
     Returns (offender lines, unconfirmed lines, fix lines, count already on the base).
     """
@@ -414,62 +722,57 @@ def admit_young(
     warned = False
     for requirement, uploaded in young:
         label = f"{requirement.name}=={requirement.version}"
-        key = normalize(requirement.name)
         offender = (
             f"  {label} uploaded {uploaded.isoformat()}, "
             f"clears {(uploaded + timedelta(days=days)).isoformat()}"
         )
-        # Every lockfile that holds this pin must have a readable base.
-        base_entries: list[Requirement] | None = []
-        for source in requirement.sources:
+        verdicts: list[tuple[str, object]] = []
+        for source in dict.fromkeys(requirement.sources):
             if source not in bases:
                 bases[source] = read_base_lockfile(source, base_ref)
-            if bases[source] is None:
-                if not warned:
+                if bases[source] is None and not warned:
                     warned = True
                     print(
                         "Dependency quarantine: the base lockfile could not be read, "
                         "so no security fix or unchanged version is admitted.",
                         file=sys.stderr,
                     )
-                base_entries = None
-                break
-            base_entries += [
-                entry for entry in bases[source] or [] if normalize(entry.name) == key
-            ]
-        if base_entries is None:
-            offenders.append(offender)
-            continue
-        if any(
-            entry.version == requirement.version and entry.hashes == requirement.hashes
-            for entry in base_entries
-        ):
-            already_locked += 1
-            continue
-        replaced = sorted({e.version for e in base_entries} - current.get(key, set()))
-        if not replaced:
-            offenders.append(offender)
-            continue
-        try:
-            cleared: set[str] = set()
-            for version in replaced:
-                cleared |= fetch_advisory_ids(
-                    advisory_api, requirement.name, version, deadline
-                )
-            if not cleared or fetch_advisory_ids(
-                advisory_api, requirement.name, requirement.version, deadline
-            ):
-                offenders.append(offender)
-                continue
-        except GateError as error:
-            unconfirmed.append(
-                f"{label}: the advisory source could not confirm a security fix: {error}"
+            # Each lockfile is judged on its own record of this pin.
+            own = next(
+                e
+                for e in by_source[source]
+                if normalize(e.name) == normalize(requirement.name)
+                and e.version == requirement.version
             )
-            continue
-        fixes.append(
-            f"Dependency quarantine security fix: {label} replaces "
-            f"{', '.join(replaced)} and clears {', '.join(sorted(cleared))}."
-        )
+            verdict = judge_young(
+                own, bases[source], by_source[source], advisory_api, deadline
+            )
+            verdicts.append(verdict)
+            if verdict[0] in {"refuse", "unconfirmed"}:
+                break
+        refused = next((v for v in verdicts if v[0] == "refuse"), None)
+        pending = next((v for v in verdicts if v[0] == "unconfirmed"), None)
+        if refused is not None:
+            offenders.append(offender)
+        elif pending is not None:
+            unconfirmed.append(f"{label}: {pending[1]}")
+        elif all(v[0] == "unchanged" for v in verdicts):
+            already_locked += 1
+        else:
+            for kind, detail in verdicts:
+                if kind != "fix":
+                    continue
+                replaced, covering = detail  # type: ignore[misc]
+                line = (
+                    f"Dependency quarantine security fix: {label} replaces "
+                    f"{', '.join(replaced)}; "
+                    + ", ".join(
+                        f"{i} fixed in {v}" for i, v in sorted(covering.items())
+                    )
+                    + "."
+                )
+                if line not in fixes:
+                    fixes.append(line)
     return offenders, unconfirmed, fixes, already_locked
 
 
@@ -517,13 +820,12 @@ def main(argv: list[str]) -> int:
             print("Dependency quarantine window is 0 days; nothing to check.")
             return 0
         young, unconfirmed = check(packages, registry, days, deadline)
-        current: dict[str, set[str]] = {}
+        by_source: dict[Path, list[Requirement]] = {}
         for requirement in requirements:
-            current.setdefault(normalize(requirement.name), set()).add(
-                requirement.version
-            )
+            for source in requirement.sources:
+                by_source.setdefault(source, []).append(requirement)
         offenders, unconfirmed_fixes, fixes, already_locked = admit_young(
-            young, current, base_ref, advisory_api, deadline, days
+            young, by_source, base_ref, advisory_api, deadline, days
         )
         unconfirmed += unconfirmed_fixes
     except GateError as error:
