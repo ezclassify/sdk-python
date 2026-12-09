@@ -3,10 +3,12 @@
 scripts/check_dependency_age.py refuses third-party distributions uploaded to
 PyPI inside the quarantine window. These tests run the real script as a
 subprocess against an in-process HTTP server that mimics
-``/pypi/<name>/<version>/json``, so no network is touched.
+``/pypi/<name>/<version>/json`` and OSV's ``/v1/query``, so no network is
+touched. The base lockfile comes from a throwaway git repository.
 """
 
 import json
+import os
 import subprocess
 import sys
 import threading
@@ -31,6 +33,12 @@ class _Registry:
         self.documents: dict[str, dict] = {}
         self.statuses: dict[str, int] = {}
         self.hang: set[str] = set()
+        # OSV answers keyed by ``name/version``: a list of pages, each a list of
+        # advisory documents. ``advisory_raw`` overrides the body outright.
+        self.advisories: dict[str, list[list[dict]]] = {}
+        self.advisory_raw: bytes | None = None
+        self.advisory_status = 200
+        self.advisory_queries = 0
         registry = self
 
         class Handler(BaseHTTPRequestHandler):
@@ -47,6 +55,33 @@ class _Registry:
                     self.end_headers()
                     return
                 body = json.dumps(registry.documents[key]).encode()
+                self.send_response(200)
+                self.send_header("Content-Type", "application/json")
+                self.end_headers()
+                self.wfile.write(body)
+
+            def do_POST(self) -> None:  # http.server hook name
+                registry.advisory_queries += 1
+                length = int(self.headers.get("Content-Length", "0"))
+                query = json.loads(self.rfile.read(length))
+                if registry.advisory_status != 200:
+                    self.send_response(registry.advisory_status)
+                    self.end_headers()
+                    return
+                key = f"{query['package']['name']}/{query['version']}"
+                pages = registry.advisories.get(key, [])
+                token = query.get("page_token")
+                index = int(token) if token else 0
+                answer: dict = {}
+                if index < len(pages):
+                    answer["vulns"] = pages[index]
+                    if index + 1 < len(pages):
+                        answer["next_page_token"] = str(index + 1)
+                body = (
+                    registry.advisory_raw
+                    if registry.advisory_raw is not None
+                    else json.dumps(answer).encode()
+                )
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.end_headers()
@@ -247,3 +282,248 @@ def test_every_offender_is_listed_even_when_another_package_is_unconfirmed(
     assert "fresh-a==1.0.0 uploaded" in result.stderr
     assert "fresh-b==1.0.0 uploaded" in result.stderr
     assert "broken-lib==1.0.0" in result.stderr
+
+
+# --- Admission inside the window: unchanged entries and security fixes ---
+
+_IDENTITY = ["-c", "user.name=Test", "-c", "user.email=test@example.com"]
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(
+        ["git", "-C", str(repo), *_IDENTITY, *args],  # noqa: S607  # git from PATH
+        check=True,
+        capture_output=True,
+    )
+
+
+def _run_against_base(
+    registry: _Registry,
+    tmp_path: Path,
+    base_lock: str | None,
+    lock: str,
+    *args: str,
+    base_ref: str | None = "base",
+) -> subprocess.CompletedProcess[str]:
+    """Commit ``base_lock`` to a throwaway repo, branch, commit ``lock``, run the gate."""
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    lockfile = repo / "requirements.txt"
+    _git(repo, "init", "-q", "-b", "main")
+    if base_lock is None:
+        (repo / "other.txt").write_text("x", encoding="utf-8")
+    else:
+        lockfile.write_text(base_lock, encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "base")
+    _git(repo, "branch", "base")
+    _git(repo, "checkout", "-q", "-b", "change")
+    lockfile.write_text(lock, encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "--allow-empty", "-m", "change")
+    return subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            f"--lockfile={lockfile}",
+            f"--registry={registry.url}",
+            f"--advisory-api={registry.url}",
+            *([f"--base-ref={base_ref}"] if base_ref else []),
+            *args,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},
+        timeout=60,
+    )
+
+
+def _advisory(identifier: str, **extra: str) -> dict:
+    return {"id": identifier, **extra}
+
+
+def test_a_young_version_that_replaces_an_affected_one_is_admitted_as_a_security_fix(
+    registry, tmp_path
+):
+    registry.publish("fixed-lib", "1.0.1", 1)
+    registry.advisories["fixed-lib/1.0.0"] = [
+        [_advisory("GHSA-aaaa"), _advisory("PYSEC-1")]
+    ]
+    result = _run_against_base(
+        registry, tmp_path, "fixed-lib==1.0.0\n", "fixed-lib==1.0.1\n"
+    )
+    assert result.returncode == 0, result.stderr
+    assert (
+        "security fix: fixed-lib==1.0.1 replaces 1.0.0 and clears GHSA-aaaa, PYSEC-1"
+        in result.stdout
+    )
+    assert "Admitted 1 security fix(es) and 0 package(s)" in result.stdout
+
+
+def test_advisories_are_read_across_pages(registry, tmp_path):
+    registry.publish("paged-lib", "1.0.1", 1)
+    registry.advisories["paged-lib/1.0.0"] = [[], [_advisory("GHSA-late")]]
+    result = _run_against_base(
+        registry, tmp_path, "paged-lib==1.0.0\n", "paged-lib==1.0.1\n"
+    )
+    assert result.returncode == 0, result.stderr
+    assert "clears GHSA-late" in result.stdout
+
+
+def test_a_replacement_for_a_version_with_no_advisory_is_refused(registry, tmp_path):
+    registry.publish("plain-lib", "1.0.1", 1)
+    result = _run_against_base(
+        registry, tmp_path, "plain-lib==1.0.0\n", "plain-lib==1.0.1\n"
+    )
+    assert result.returncode == 1
+    assert "plain-lib==1.0.1 uploaded" in result.stderr
+
+
+def test_a_new_version_that_is_still_affected_is_refused(registry, tmp_path):
+    registry.publish("still-lib", "1.0.1", 1)
+    registry.advisories["still-lib/1.0.0"] = [[_advisory("GHSA-old")]]
+    registry.advisories["still-lib/1.0.1"] = [[_advisory("GHSA-new")]]
+    result = _run_against_base(
+        registry, tmp_path, "still-lib==1.0.0\n", "still-lib==1.0.1\n"
+    )
+    assert result.returncode == 1
+    assert "still-lib==1.0.1 uploaded" in result.stderr
+
+
+def test_a_distribution_new_to_the_lockfile_is_refused_without_an_advisory_query(
+    registry, tmp_path
+):
+    registry.publish("newcomer", "1.0.0", 1)
+    registry.publish("kept-lib", "1.0.0", 30)
+    result = _run_against_base(
+        registry, tmp_path, "kept-lib==1.0.0\n", "kept-lib==1.0.0\nnewcomer==1.0.0\n"
+    )
+    assert result.returncode == 1
+    assert "newcomer==1.0.0 uploaded" in result.stderr
+    assert registry.advisory_queries == 0
+
+
+def test_an_unreadable_base_lockfile_refuses_a_young_version(registry, tmp_path):
+    registry.publish("fixed-lib", "1.0.1", 1)
+    registry.advisories["fixed-lib/1.0.0"] = [[_advisory("GHSA-aaaa")]]
+    # The lockfile does not exist at the base.
+    result = _run_against_base(registry, tmp_path, None, "fixed-lib==1.0.1\n")
+    assert result.returncode == 1
+    assert "fixed-lib==1.0.1 uploaded" in result.stderr
+
+
+def test_a_missing_base_ref_refuses_a_young_version(registry, tmp_path):
+    registry.publish("fixed-lib", "1.0.1", 1)
+    registry.advisories["fixed-lib/1.0.0"] = [[_advisory("GHSA-aaaa")]]
+    result = _run_against_base(
+        registry, tmp_path, "fixed-lib==1.0.0\n", "fixed-lib==1.0.1\n", base_ref=None
+    )
+    assert result.returncode == 1
+    assert "fixed-lib==1.0.1 uploaded" in result.stderr
+
+
+def test_a_base_ref_that_does_not_exist_refuses_a_young_version(registry, tmp_path):
+    registry.publish("fixed-lib", "1.0.1", 1)
+    registry.advisories["fixed-lib/1.0.0"] = [[_advisory("GHSA-aaaa")]]
+    result = _run_against_base(
+        registry,
+        tmp_path,
+        "fixed-lib==1.0.0\n",
+        "fixed-lib==1.0.1\n",
+        base_ref="no-such-ref",
+    )
+    assert result.returncode == 1
+
+
+def test_a_withdrawn_advisory_does_not_make_a_fix(registry, tmp_path):
+    registry.publish("fixed-lib", "1.0.1", 1)
+    registry.advisories["fixed-lib/1.0.0"] = [
+        [_advisory("GHSA-gone", withdrawn="2026-01-01T00:00:00Z")]
+    ]
+    result = _run_against_base(
+        registry, tmp_path, "fixed-lib==1.0.0\n", "fixed-lib==1.0.1\n"
+    )
+    assert result.returncode == 1
+    assert "fixed-lib==1.0.1 uploaded" in result.stderr
+
+
+def test_a_withdrawn_advisory_on_the_new_version_does_not_block_a_fix(
+    registry, tmp_path
+):
+    registry.publish("fixed-lib", "1.0.1", 1)
+    registry.advisories["fixed-lib/1.0.0"] = [[_advisory("GHSA-aaaa")]]
+    registry.advisories["fixed-lib/1.0.1"] = [
+        [_advisory("GHSA-gone", withdrawn="2026-01-01T00:00:00Z")]
+    ]
+    result = _run_against_base(
+        registry, tmp_path, "fixed-lib==1.0.0\n", "fixed-lib==1.0.1\n"
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_an_advisory_source_that_is_down_fails_closed_naming_the_package(
+    registry, tmp_path
+):
+    registry.publish("fixed-lib", "1.0.1", 1)
+    registry.advisory_status = 503
+    result = _run_against_base(
+        registry, tmp_path, "fixed-lib==1.0.0\n", "fixed-lib==1.0.1\n"
+    )
+    assert result.returncode == 1
+    assert "fixed-lib==1.0.1" in result.stderr
+    assert "the advisory source could not confirm a security fix" in result.stderr
+
+
+def test_a_malformed_advisory_answer_fails_closed(registry, tmp_path):
+    registry.publish("fixed-lib", "1.0.1", 1)
+    registry.advisory_raw = b'{"vulns": "none"}'
+    result = _run_against_base(
+        registry, tmp_path, "fixed-lib==1.0.0\n", "fixed-lib==1.0.1\n"
+    )
+    assert result.returncode == 1
+    assert "the advisory source could not confirm a security fix" in result.stderr
+
+
+def test_an_unchanged_young_entry_is_admitted_without_an_advisory_query(
+    registry, tmp_path
+):
+    registry.publish("held-lib", "1.0.0", 1)
+    result = _run_against_base(
+        registry, tmp_path, "held-lib==1.0.0\n", "held-lib==1.0.0\n"
+    )
+    assert result.returncode == 0, result.stderr
+    assert "0 security fix(es) and 1 package(s) already locked" in result.stdout
+    assert registry.advisory_queries == 0
+
+
+def test_the_same_version_with_different_hashes_is_not_the_same_entry(
+    registry, tmp_path
+):
+    registry.publish("held-lib", "1.0.0", 1)
+    result = _run_against_base(
+        registry,
+        tmp_path,
+        "held-lib==1.0.0 --hash=sha256:aaaa\n",
+        "held-lib==1.0.0 --hash=sha256:bbbb\n",
+    )
+    assert result.returncode == 1
+    assert "held-lib==1.0.0 uploaded" in result.stderr
+
+
+def test_the_same_version_with_the_same_hashes_is_admitted(registry, tmp_path):
+    registry.publish("held-lib", "1.0.0", 1)
+    lock = "held-lib==1.0.0 \\\n    --hash=sha256:aaaa \\\n    --hash=sha256:bbbb\n"
+    result = _run_against_base(registry, tmp_path, lock, lock)
+    assert result.returncode == 0, result.stderr
+    assert "1 package(s) already locked" in result.stdout
+
+
+def test_a_version_old_enough_never_asks_the_advisory_source(registry, tmp_path):
+    registry.publish("old-lib", "1.0.1", 30)
+    registry.advisory_status = 500
+    result = _run_against_base(
+        registry, tmp_path, "old-lib==1.0.0\n", "old-lib==1.0.1\n"
+    )
+    assert result.returncode == 0, result.stderr
+    assert registry.advisory_queries == 0
