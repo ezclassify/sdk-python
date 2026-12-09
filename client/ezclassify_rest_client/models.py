@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@d54edd9e8c20dfc6f1f7034b05c60d82e1b085675dfd560ef4b2c2d08aa6da14. DO NOT EDIT.
+# Code generated from vendored contracts@9b9928a04d0f6bbacde110cb0c13249610b4999139ba96626a4b88cb4602f52a. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -2322,12 +2322,17 @@ class DocumentGuideAssessment(_WireModel):
     """Advisory whole-document requirement including unresolved facts."""
     determined_whole_coverage: Optional[CoverageReport] = Field(alias='determinedWholeCoverage')
     """Authored whole coverage of the determined requirement, compared on the facts its own
-    output writes, as `GuideScopeCoverage` describes. Null when there is no determined
-    requirement.
+    output writes, as `GuideScopeCoverage` describes. The whole is covered only when
+    every occurrence of it meets the requirement. Null in two cases: there is no
+    determined requirement, or there is one and an authored whole cannot be read, so it
+    cannot be compared with the compiled marking. A client tells them apart by
+    `determinedRequiredWhole`, which is null in the first case, and by `status`, which
+    is `not-evaluated` in the second.
     """
     projected_whole_coverage: Optional[CoverageReport] = Field(alias='projectedWholeCoverage')
     """Authored whole coverage of the projected requirement, compared as
-    `determinedWholeCoverage` is.
+    `determinedWholeCoverage` is. Null in the same two cases, judged against
+    `projectedRequiredWhole`.
     """
 
 class GuideActor(_ClosedOnConstruction):
