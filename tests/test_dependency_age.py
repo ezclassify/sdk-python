@@ -495,6 +495,50 @@ def test_an_entry_the_gate_cannot_evaluate_leaves_the_advisory_unresolved(
     assert _fix(registry, tmp_path).returncode == 1
 
 
+@pytest.mark.parametrize("range_type", ["GIT", "UNKNOWN"])
+def test_a_range_that_names_no_versions_is_skipped_as_no_evidence(
+    registry, tmp_path, range_type
+):
+    # The entry beside the ECOSYSTEM one carries only a commit range, which
+    # neither proves nor blocks the fix the ECOSYSTEM range shows.
+    _fixable(registry)
+    record = _osv("GHSA-aaaa", "fixed-lib", ("0", "1.0.1"))
+    record["affected"].append(
+        {
+            "package": {"name": "fixed-lib", "ecosystem": "PyPI"},
+            "ranges": [
+                {
+                    "type": range_type,
+                    "repo": "https://example.test/r",
+                    "events": [{"introduced": "0"}],
+                }
+            ],
+        }
+    )
+    registry.advisories["fixed-lib/1.0.0"] = [[record]]
+    result = _fix(registry, tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "GHSA-aaaa fixed in 1.0.1" in result.stdout
+
+
+def test_an_advisory_with_only_a_commit_range_gives_no_fix_evidence(registry, tmp_path):
+    _fixable(registry)
+    registry.advisories["fixed-lib/1.0.0"] = [
+        [
+            {
+                "id": "GHSA-git",
+                "affected": [
+                    {
+                        "package": {"name": "fixed-lib", "ecosystem": "PyPI"},
+                        "ranges": [{"type": "GIT", "events": [{"introduced": "0"}]}],
+                    }
+                ],
+            }
+        ]
+    ]
+    assert _fix(registry, tmp_path).returncode == 1
+
+
 def test_a_range_with_an_unparseable_event_is_unresolved(registry, tmp_path):
     _fixable(registry)
     registry.advisories["fixed-lib/1.0.0"] = [
@@ -629,6 +673,40 @@ def test_a_base_ref_that_does_not_exist_refuses_a_young_version(registry, tmp_pa
     assert result.returncode == 1
 
 
+def test_a_base_ref_with_no_merge_base_refuses_a_young_version(registry, tmp_path):
+    # An unrelated history holding the old pin is not this change's base.
+    _fixable(registry)
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    (repo / "requirements.txt").write_text("fixed-lib==1.0.1\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "head")
+    _git(repo, "checkout", "-q", "--orphan", "base")
+    (repo / "requirements.txt").write_text("fixed-lib==1.0.0\n", encoding="utf-8")
+    _git(repo, "add", "-A")
+    _git(repo, "commit", "-q", "-m", "unrelated")
+    _git(repo, "checkout", "-q", "main")
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            f"--lockfile={repo / 'requirements.txt'}",
+            f"--registry={registry.url}",
+            f"--advisory-api={registry.url}",
+            "--base-ref=base",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},
+        timeout=60,
+    )
+    assert result.returncode == 1
+    assert "base lockfile could not be read" in result.stderr
+    assert "security fix:" not in result.stdout
+
+
 def test_only_the_same_lockfiles_base_supplies_replaced_versions(registry, tmp_path):
     # The base holds 1.0.0 in other.txt, not in requirements.txt: not comparable.
     _fixable(registry)
@@ -753,6 +831,9 @@ def test_an_advisory_source_that_is_down_fails_closed_naming_the_package(
         b'{"vulns": [{"id": "X", "withdrawn": 5}]}',
         b'{"vulns": [], "next_page_token": ""}',
         b'{"vulns": [], "next_page_token": 7}',
+        b'{"vulns": null}',
+        b'{"vulns": [{"id": "X", "affected": null}]}',
+        b'{"vulns": [], "next_page_token": null}',
     ],
 )
 def test_a_malformed_advisory_answer_fails_closed(registry, tmp_path, body):
@@ -991,6 +1072,16 @@ def test_a_malformed_event_sha_is_ignored(registry, tmp_path):
     result = _run_in_clone(
         registry, lockfile, {"GITHUB_EVENT_PATH": _event(tmp_path, before="main")}
     )
+    assert result.returncode == 1
+    assert "base lockfile could not be read" in result.stderr
+
+
+def test_a_pull_request_event_never_falls_back_to_before(registry, tmp_path):
+    # A synchronize event's ``before`` is the old head of the pull request,
+    # not its base.
+    lockfile, base_sha = _ci_fixture(registry, tmp_path)
+    event = _event(tmp_path, pull_request={"base": None}, before=base_sha)
+    result = _run_in_clone(registry, lockfile, {"GITHUB_EVENT_PATH": event})
     assert result.returncode == 1
     assert "base lockfile could not be read" in result.stderr
 

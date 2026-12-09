@@ -23,10 +23,10 @@ like every third-party distribution.
 The gate judges what a change brings into the tree. A version inside the
 window that the lockfile's own base already holds is not entering in this
 change and is admitted without an advisory query. The base is the same file at
-the merge base of HEAD and the base ref (``--base-ref``; the ref's own tip when
-a shallow history has no merge base). With no base ref given, a GitHub Actions
-run reads its base from the event file at ``GITHUB_EVENT_PATH`` alone:
-``pull_request.base.sha`` for a pull request, ``before`` for a push. That exact
+the merge base of HEAD and the base ref (``--base-ref``); a ref with no merge
+base gives no base. With no base ref given, a GitHub Actions run reads its base
+from the event file at ``GITHUB_EVENT_PATH`` alone: ``pull_request.base.sha``
+for a pull request event, ``before`` for a push event. That exact
 commit is used, fetched alone at depth 1 when the checkout does not hold it, so
 the base branch moving on cannot change what is compared. A lockfile outside
 any repository, such as a generated freeze file, has no base. The entry is the
@@ -41,7 +41,10 @@ without ``affected`` is completed from ``/v1/vulns/{id}`` and validated like a
 query record) and withdrawn ones are dropped. An advisory counts when an
 ``affected`` entry names this distribution and PyPI and contains the replaced
 version, by the gate's own evaluation of ``versions`` and of ECOSYSTEM ranges
-under PEP 440 ordering. There must be at least one, and for every one the proof
+under PEP 440 ordering. GIT ranges, and ranges of any type OSV does not define,
+name no versions and are skipped as no evidence; a SEMVER range does not follow
+PEP 440, so this gate cannot evaluate it and the advisory is unresolved. There
+must be at least one, and for every one the proof
 is the ``fixed`` event that closes the interval containing the replaced version,
 at or below the new version. An open interval, a ``last_affected`` or ``limit``
 event, a range the gate cannot evaluate, or a new version that falls inside any
@@ -301,9 +304,12 @@ def discover_base_commit(directory: Path) -> str | None:
         event = json.loads(Path(event_path).read_text(encoding="utf-8"))
         if not isinstance(event, dict):
             return None
-        pull_request = event.get("pull_request")
-        base = pull_request.get("base") if isinstance(pull_request, dict) else None
-        sha = base.get("sha") if isinstance(base, dict) else event.get("before")
+        if "pull_request" in event:
+            pull_request = event["pull_request"]
+            base = pull_request.get("base") if isinstance(pull_request, dict) else None
+            sha = base.get("sha") if isinstance(base, dict) else None
+        else:
+            sha = event.get("before")
         if not isinstance(sha, str) or not re.fullmatch(r"[0-9a-f]{40,64}", sha):
             return None
         if set(sha) == {"0"}:
@@ -321,18 +327,14 @@ def discover_base_commit(directory: Path) -> str | None:
 def resolve_base_commit(directory: Path, base_ref: str | None) -> str | None:
     """The commit whose lockfile is the base, or None.
 
-    For a given ref, the merge base with HEAD, or the ref's own tip when a
-    shallow history has no merge base. With no ref, whatever
-    ``discover_base_commit`` finds, compared as its tip because a shallow clone
-    cannot compute a merge base.
+    For a given ref, the merge base with HEAD; a ref with no merge base gives
+    none. With no ref, the exact commit ``discover_base_commit`` finds, compared
+    as itself because a shallow clone cannot compute a merge base.
     """
     try:
         if not base_ref:
             return discover_base_commit(directory)
-        try:
-            return _git(directory, "merge-base", "HEAD", base_ref).strip()
-        except subprocess.CalledProcessError:
-            return _git(directory, "rev-parse", f"{base_ref}^{{commit}}").strip()
+        return _git(directory, "merge-base", "HEAD", base_ref).strip()
     except (OSError, subprocess.SubprocessError):
         return None
 
@@ -444,7 +446,7 @@ def _is_object(value: object) -> bool:
 def _check_record(record: dict, malformed: str) -> bool:
     """Validate a record's ``affected`` and ``withdrawn``; True when withdrawn."""
     affected = record.get("affected")
-    if affected is not None and (
+    if "affected" in record and (
         not isinstance(affected, list) or not all(_is_object(a) for a in affected)
     ):
         raise GateError(f"{malformed}: {record['id']} has a malformed affected list")
@@ -484,7 +486,7 @@ def fetch_advisories(
         if not isinstance(document, dict):
             raise GateError(f"{malformed}: the body is not an object")
         vulns = document.get("vulns")
-        if vulns is not None and not isinstance(vulns, list):
+        if "vulns" in document and not isinstance(vulns, list):
             raise GateError(f"{malformed}: vulns is not an array")
         for vuln in vulns or []:
             if (
@@ -499,7 +501,7 @@ def fetch_advisories(
             for record in records:
                 if _check_record(record, malformed):
                     continue
-                if record.get("affected") is not None or not complete:
+                if "affected" in record or not complete:
                     active.append(record)
                     continue
                 detail = _post_or_get_json(
@@ -511,7 +513,7 @@ def fetch_advisories(
                     raise GateError(
                         f"{advisory_api} sent a malformed record for advisory {record['id']}"
                     )
-                if detail.get("affected") is None:
+                if "affected" not in detail:
                     raise GateError(f"{malformed}: {record['id']} has no affected list")
                 if not _check_record(detail, malformed):
                     active.append(detail)
@@ -598,18 +600,17 @@ def judge_advisory(
         )
         fixed_by_range = True
         intervals = False
-        evaluable = False
         for range_ in ranges:
-            if not isinstance(range_, dict) or range_.get("type") != "ECOSYSTEM":
-                # GIT carries commit hashes and says nothing about versions; any
-                # other type is a range this gate cannot evaluate.
-                if isinstance(range_, dict) and range_.get("type") == "GIT":
-                    continue
+            if not isinstance(range_, dict) or range_.get("type") == "SEMVER":
+                # SEMVER ordering is not PEP 440, so such a range cannot be
+                # evaluated here.
                 return "unproven", None
+            if range_.get("type") != "ECOSYSTEM":
+                # GIT carries commit hashes and names no versions; it is no evidence.
+                continue
             events = _parse_events(range_.get("events"))
             if events is None:
                 return "unproven", None
-            evaluable = True
             if _affected_by(events, candidate):
                 return "unproven", None
             if not _affected_by(events, replaced):
@@ -621,9 +622,6 @@ def judge_advisory(
                 fixed_by_range = False
             elif closing is None or end[1] > closing[0]:
                 closing = (end[1], end[2])
-        if not contains and not evaluable and not listed:
-            # Nothing here can place the replaced version (for example only GIT ranges).
-            return "unproven", None
         if not contains:
             continue
         related = True
