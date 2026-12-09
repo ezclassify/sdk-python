@@ -496,23 +496,18 @@ def test_an_entry_the_gate_cannot_evaluate_leaves_the_advisory_unresolved(
 
 
 @pytest.mark.parametrize("range_type", ["GIT", "UNKNOWN"])
-def test_a_range_that_names_no_versions_is_skipped_as_no_evidence(
+def test_a_range_that_names_no_versions_beside_a_supported_range_is_skipped(
     registry, tmp_path, range_type
 ):
-    # The entry beside the ECOSYSTEM one carries only a commit range, which
-    # neither proves nor blocks the fix the ECOSYSTEM range shows.
+    # The commit range sits in the same entry as the ECOSYSTEM range, which
+    # alone shows the fix.
     _fixable(registry)
     record = _osv("GHSA-aaaa", "fixed-lib", ("0", "1.0.1"))
-    record["affected"].append(
+    record["affected"][0]["ranges"].append(
         {
-            "package": {"name": "fixed-lib", "ecosystem": "PyPI"},
-            "ranges": [
-                {
-                    "type": range_type,
-                    "repo": "https://example.test/r",
-                    "events": [{"introduced": "0"}],
-                }
-            ],
+            "type": range_type,
+            "repo": "https://example.test/r",
+            "events": [{"introduced": "0"}],
         }
     )
     registry.advisories["fixed-lib/1.0.0"] = [[record]]
@@ -537,6 +532,122 @@ def test_an_advisory_with_only_a_commit_range_gives_no_fix_evidence(registry, tm
         ]
     ]
     assert _fix(registry, tmp_path).returncode == 1
+
+
+def _git_only_entry(name: str = "fixed-lib", **fields: object) -> dict:
+    return {
+        "package": {"name": name, "ecosystem": "PyPI"},
+        "ranges": [{"type": "GIT", "events": [{"introduced": "0"}]}],
+        **fields,
+    }
+
+
+def test_a_git_only_entry_beside_another_proven_advisory_keeps_the_window(
+    registry, tmp_path
+):
+    _fixable(registry)
+    registry.advisories["fixed-lib/1.0.0"] = [
+        [
+            _osv("GHSA-aaaa", "fixed-lib", ("0", "1.0.1")),
+            {"id": "GHSA-git", "affected": [_git_only_entry()]},
+        ]
+    ]
+    result = _fix(registry, tmp_path)
+    assert result.returncode == 1
+    assert "fixed-lib==1.0.1 uploaded" in result.stderr
+
+
+def test_a_git_only_entry_whose_versions_omit_the_replaced_version_does_not_apply(
+    registry, tmp_path
+):
+    _fixable(registry)
+    registry.advisories["fixed-lib/1.0.0"] = [
+        [
+            _osv("GHSA-aaaa", "fixed-lib", ("0", "1.0.1")),
+            {"id": "GHSA-git", "affected": [_git_only_entry(versions=["0.5"])]},
+        ]
+    ]
+    assert _fix(registry, tmp_path).returncode == 0
+
+
+def test_a_git_only_entry_listing_the_replaced_version_gives_no_fix_evidence(
+    registry, tmp_path
+):
+    _fixable(registry)
+    registry.advisories["fixed-lib/1.0.0"] = [
+        [
+            _osv("GHSA-aaaa", "fixed-lib", ("0", "1.0.1")),
+            {"id": "GHSA-git", "affected": [_git_only_entry(versions=["1.0.0"])]},
+        ]
+    ]
+    assert _fix(registry, tmp_path).returncode == 1
+
+
+@pytest.mark.parametrize(
+    "supplement", ["no-package", "other-package", "other-ecosystem"]
+)
+def test_a_supplemental_git_entry_for_something_else_does_not_block_a_fix(
+    registry, tmp_path, supplement
+):
+    _fixable(registry)
+    record = _osv("GHSA-aaaa", "fixed-lib", ("0", "1.0.1"))
+    extra = _git_only_entry("someone-else")
+    if supplement == "no-package":
+        del extra["package"]
+    elif supplement == "other-ecosystem":
+        extra["package"] = {"name": "fixed-lib", "ecosystem": "npm"}
+    record["affected"].append(extra)
+    registry.advisories["fixed-lib/1.0.0"] = [[record]]
+    result = _fix(registry, tmp_path)
+    assert result.returncode == 0, result.stderr
+    assert "GHSA-aaaa fixed in 1.0.1" in result.stdout
+
+
+def test_versions_list_membership_uses_pep_440_equality(registry, tmp_path):
+    # "1.0.1.0" is the candidate 1.0.1 under PEP 440, so the entry affects it.
+    _fixable(registry)
+    registry.advisories["fixed-lib/1.0.0"] = [
+        [_osv("GHSA-aaaa", "fixed-lib", ("0", "1.0.1"), versions=["1.0.1.0"])]
+    ]
+    assert _fix(registry, tmp_path).returncode == 1
+
+
+def test_a_versions_value_that_does_not_parse_is_unresolved(registry, tmp_path):
+    _fixable(registry)
+    registry.advisories["fixed-lib/1.0.0"] = [
+        [_osv("GHSA-aaaa", "fixed-lib", ("0", "1.0.1"), versions=["1.0.0", "weird"])]
+    ]
+    assert _fix(registry, tmp_path).returncode == 1
+
+
+def test_a_listed_replaced_version_spelled_differently_still_matches(
+    registry, tmp_path
+):
+    # "1.0" lists the replaced 1.0.0; a list alone is no fix, so the record
+    # is unresolved rather than skipped as unrelated.
+    _fixable(registry)
+    registry.advisories["fixed-lib/1.0.0"] = [
+        [
+            _osv("GHSA-aaaa", "fixed-lib", ("0", "1.0.1")),
+            _osv("GHSA-list", "fixed-lib", versions=["1.0"]),
+        ]
+    ]
+    assert _fix(registry, tmp_path).returncode == 1
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "--extra-index-url https://example.test/simple",
+        "-i https://example.test/simple",
+        "fixed-lib @ https://example.test/fixed_lib-1.0.1.whl",
+    ],
+)
+def test_a_requirement_naming_another_index_or_url_fails_the_gate(
+    registry, tmp_path, line
+):
+    result = _run(registry, tmp_path, f"{line}\n")
+    assert result.returncode == 1
 
 
 def test_a_range_with_an_unparseable_event_is_unresolved(registry, tmp_path):

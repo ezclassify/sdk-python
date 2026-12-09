@@ -41,10 +41,16 @@ without ``affected`` is completed from ``/v1/vulns/{id}`` and validated like a
 query record) and withdrawn ones are dropped. An advisory counts when an
 ``affected`` entry names this distribution and PyPI and contains the replaced
 version, by the gate's own evaluation of ``versions`` and of ECOSYSTEM ranges
-under PEP 440 ordering. GIT ranges, and ranges of any type OSV does not define,
-name no versions and are skipped as no evidence; a SEMVER range does not follow
-PEP 440, so this gate cannot evaluate it and the advisory is unresolved. There
-must be at least one, and for every one the proof
+under PEP 440 ordering. Entries with no ``package``, or for another distribution
+or ecosystem, are ignored. ``versions`` values are compared as PEP 440 versions
+(``1.0`` equals ``1.0.0``), the same equality the ranges use. GIT ranges, and
+ranges of any type OSV does not define, name no versions and are skipped as no
+evidence; a SEMVER range does not follow PEP 440, so this gate cannot evaluate it
+and the advisory is unresolved. An entry for this distribution with no ECOSYSTEM
+range and no ``versions`` list (a GIT-only entry) is unresolved; with a
+``versions`` list it applies only if the list names the replaced version, and
+then gives no fix evidence. A ``versions`` value that does not parse is
+unresolved. There must be at least one advisory, and for every one the proof
 is the ``fixed`` event that closes the interval containing the replaced version,
 at or below the new version. An open interval, a ``last_affected`` or ``limit``
 event, a range the gate cannot evaluate, or a new version that falls inside any
@@ -52,6 +58,14 @@ range or ``versions`` list of any entry for the distribution leaves the version
 refused. The new version must itself have no active advisory. Each admitted fix
 is printed with the replaced versions and each advisory id with the fixed
 version that covers the new version.
+
+Every requirement is dated against the one configured PyPI registry
+(``--registry``, default https://pypi.org) and OSV is asked about the PyPI
+ecosystem, so a candidate and its replaced version both come from the public
+registry OSV covers. Requirement lines that name another index (``--index-url``,
+``--extra-index-url``) or a direct URL are not ``name==version`` pins and fail
+the gate. An artifact is identified by distribution name, version and recorded
+hashes.
 
 PEP 440 is implemented here as a subset: epoch, release, pre, post and dev
 segments. A version with a local segment or any other form does not parse, and a
@@ -593,13 +607,17 @@ def judge_advisory(
         ranges = affected.get("ranges", [])
         if not isinstance(listed, list) or not isinstance(ranges, list):
             return "unproven", None
-        if any(parse_version(v) == candidate or v == candidate_text for v in listed):
+        # ``versions`` values compare as PEP 440 versions, the same equality
+        # the ranges use; a value that does not parse cannot be compared.
+        listed_keys = [parse_version(v) for v in listed]
+        if any(key is None for key in listed_keys):
             return "unproven", None
-        contains = any(
-            parse_version(v) == replaced or v == replaced_text for v in listed
-        )
+        if candidate in listed_keys:
+            return "unproven", None
+        contains = replaced in listed_keys
         fixed_by_range = True
         intervals = False
+        evaluated = False
         for range_ in ranges:
             if not isinstance(range_, dict) or range_.get("type") == "SEMVER":
                 # SEMVER ordering is not PEP 440, so such a range cannot be
@@ -608,6 +626,7 @@ def judge_advisory(
             if range_.get("type") != "ECOSYSTEM":
                 # GIT carries commit hashes and names no versions; it is no evidence.
                 continue
+            evaluated = True
             events = _parse_events(range_.get("events"))
             if events is None:
                 return "unproven", None
@@ -622,6 +641,10 @@ def judge_advisory(
                 fixed_by_range = False
             elif closing is None or end[1] > closing[0]:
                 closing = (end[1], end[2])
+        # An entry for this package with no range of a supported type is settled
+        # by its ``versions`` list, or is unresolved without one.
+        if not evaluated and "versions" not in affected:
+            return "unproven", None
         if not contains:
             continue
         related = True
