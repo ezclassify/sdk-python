@@ -304,6 +304,7 @@ def _run_against_base(
     lock: str,
     *args: str,
     base_ref: str | None = "base",
+    env: dict[str, str] | None = None,
 ) -> subprocess.CompletedProcess[str]:
     """Commit ``base_lock`` to a throwaway repo, branch, commit ``lock``, run the gate."""
     repo = tmp_path / "repo"
@@ -334,7 +335,12 @@ def _run_against_base(
         capture_output=True,
         text=True,
         check=False,
-        env={"PATH": os.environ.get("PATH", "/usr/bin:/bin")},
+        env={
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "GITHUB_BASE_REF": "",
+            "GITHUB_EVENT_PATH": "",
+            **(env or {}),
+        },
         timeout=60,
     )
 
@@ -527,3 +533,111 @@ def test_a_version_old_enough_never_asks_the_advisory_source(registry, tmp_path)
     )
     assert result.returncode == 0, result.stderr
     assert registry.advisory_queries == 0
+
+
+# --- Base discovery from the CI environment, with no base ref given ---
+
+
+def _git_out(directory: Path, *args: str) -> str:
+    return subprocess.run(
+        ["git", "-C", str(directory), *_IDENTITY, *args],  # noqa: S607  # git from PATH
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+
+
+def _shallow_clone(tmp_path: Path, base: str, head: str) -> tuple[Path, str]:
+    """A depth-1 clone, as actions/checkout leaves one, whose origin has since
+    gained a base commit the clone does not hold. The clone's own head commit
+    locks ``head``. Returns the clone's lockfile and the base commit's sha."""
+    origin = tmp_path / "origin"
+    origin.mkdir()
+    _git_out(origin, "init", "-q", "-b", "main")
+    _git_out(origin, "commit", "-q", "--allow-empty", "-m", "initial")
+    clone = tmp_path / "clone"
+    subprocess.run(
+        ["git", "clone", "-q", "--depth=1", f"file://{origin}", str(clone)],  # noqa: S607
+        check=True,
+        capture_output=True,
+    )
+    (origin / "requirements.txt").write_text(base, encoding="utf-8")
+    _git_out(origin, "add", "-A")
+    _git_out(origin, "commit", "-q", "-m", "base")
+    (clone / "requirements.txt").write_text(head, encoding="utf-8")
+    _git_out(clone, "add", "-A")
+    _git_out(clone, "commit", "-q", "-m", "head")
+    return clone / "requirements.txt", _git_out(origin, "rev-parse", "HEAD")
+
+
+def _run_in_clone(
+    registry: _Registry, lockfile: Path, env: dict[str, str]
+) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(
+        [
+            sys.executable,
+            str(SCRIPT),
+            f"--lockfile={lockfile}",
+            f"--registry={registry.url}",
+            f"--advisory-api={registry.url}",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+        env={
+            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+            "GITHUB_BASE_REF": "",
+            "GITHUB_EVENT_PATH": "",
+            **env,
+        },
+        timeout=60,
+    )
+
+
+def _fixable(registry: _Registry, tmp_path: Path) -> tuple[Path, str]:
+    registry.publish("ci-lib", "1.0.1", 1)
+    registry.advisories["ci-lib/1.0.0"] = [[_advisory("GHSA-ci00")]]
+    return _shallow_clone(tmp_path, "ci-lib==1.0.0\n", "ci-lib==1.0.1\n")
+
+
+def _event(tmp_path: Path, before: str) -> str:
+    file = tmp_path / "event.json"
+    file.write_text(json.dumps({"before": before}), encoding="utf-8")
+    return str(file)
+
+
+def test_a_pull_request_run_fetches_its_target_branch(registry, tmp_path):
+    lockfile, _ = _fixable(registry, tmp_path)
+    result = _run_in_clone(registry, lockfile, {"GITHUB_BASE_REF": "main"})
+    assert result.returncode == 0, result.stderr
+    assert "security fix: ci-lib==1.0.1" in result.stdout
+
+
+def test_a_push_run_fetches_the_before_commit_of_its_event_file(registry, tmp_path):
+    lockfile, base_sha = _fixable(registry, tmp_path)
+    result = _run_in_clone(
+        registry, lockfile, {"GITHUB_EVENT_PATH": _event(tmp_path, base_sha)}
+    )
+    assert result.returncode == 0, result.stderr
+    assert "security fix: ci-lib==1.0.1" in result.stdout
+
+
+def test_an_all_zero_before_is_ignored_and_the_base_is_reported_unreadable(
+    registry, tmp_path
+):
+    lockfile, _ = _fixable(registry, tmp_path)
+    result = _run_in_clone(
+        registry, lockfile, {"GITHUB_EVENT_PATH": _event(tmp_path, "0" * 40)}
+    )
+    assert result.returncode == 1
+    assert "ci-lib==1.0.1" in result.stderr
+    assert "base lockfile could not be read" in result.stderr
+
+
+def test_a_base_that_cannot_be_fetched_refuses_and_admits_nothing(registry, tmp_path):
+    lockfile, _ = _fixable(registry, tmp_path)
+    result = _run_in_clone(registry, lockfile, {"GITHUB_BASE_REF": "no-such-branch"})
+    assert result.returncode == 1
+    assert "ci-lib==1.0.1" in result.stderr
+    assert "base lockfile could not be read" in result.stderr
+    assert "security fix:" not in result.stdout

@@ -23,8 +23,11 @@ like every third-party distribution.
 The gate judges what a change brings into the tree. A version inside the
 window that the base lockfile already holds is not entering in this change and
 is admitted without an advisory query. The base lockfile is the same file at
-the merge base of HEAD and the base ref (``--base-ref``, read through
-``git merge-base``). The entry is the same when the version matches and the
+the merge base of HEAD and the base ref (``--base-ref``; the ref's own tip
+when a shallow history has no merge base). With no base ref given, a GitHub
+Actions run finds its own: ``GITHUB_BASE_REF`` for a pull request, the ``before``
+commit of ``GITHUB_EVENT_PATH`` for a push, fetched alone at depth 1 when the
+checkout does not hold it and compared as its tip. The entry is the same when the version matches and the
 recorded hashes match; a lockfile that records no hashes identifies a version
 by its pin alone, and a file that gains or loses hashes is not the same entry.
 
@@ -267,16 +270,71 @@ def _git(directory: Path, *args: str) -> str:
     ).stdout
 
 
+def discover_base_commit(directory: Path) -> str | None:
+    """The commit this run is compared against when no base was given, or None.
+
+    Found from the GitHub Actions environment. A pull request run names its
+    target branch in ``GITHUB_BASE_REF``; a push run carries the previous tip as
+    ``before`` in the event file, which is all zeros for a new branch. The
+    default shallow checkout holds neither commit, so it is fetched alone, at
+    depth 1.
+    """
+    try:
+        branch = os.environ.get("GITHUB_BASE_REF")
+        if branch:
+            _git(directory, "fetch", "--no-tags", "--depth=1", "origin", branch)
+            return _git(directory, "rev-parse", "FETCH_HEAD^{commit}").strip()
+        event_path = os.environ.get("GITHUB_EVENT_PATH")
+        if not event_path:
+            return None
+        event = json.loads(Path(event_path).read_text(encoding="utf-8"))
+        before = event.get("before") if isinstance(event, dict) else None
+        if not isinstance(before, str) or not re.fullmatch(r"[0-9a-f]{40,64}", before):
+            return None
+        if set(before) == {"0"}:
+            return None
+        try:
+            _git(directory, "cat-file", "-e", f"{before}^{{commit}}")
+        except subprocess.CalledProcessError:
+            _git(directory, "fetch", "--no-tags", "--depth=1", "origin", before)
+        return before
+    except (OSError, ValueError, subprocess.SubprocessError):
+        return None
+
+
+def resolve_base_commit(directory: Path, base_ref: str | None) -> str | None:
+    """The commit whose lockfile is the base, or None.
+
+    For a given ref, the merge base with HEAD, or the ref's own tip when a
+    shallow history has no merge base. With no ref, whatever
+    ``discover_base_commit`` finds, compared as its tip because a shallow clone
+    cannot compute a merge base.
+    """
+    try:
+        if not base_ref:
+            return discover_base_commit(directory)
+        try:
+            return _git(directory, "merge-base", "HEAD", base_ref).strip()
+        except subprocess.CalledProcessError:
+            return _git(directory, "rev-parse", f"{base_ref}^{{commit}}").strip()
+    except (OSError, subprocess.SubprocessError):
+        return None
+
+
 def read_base_lockfile(
     lockfile: Path, base_ref: str | None
 ) -> list[Requirement] | None:
-    """The lockfile as it was at the merge base of HEAD and ``base_ref``, or None."""
-    if not base_ref:
-        return None
+    """The lockfile as it stood on the base commit, or None.
+
+    A lockfile outside any repository, such as a generated freeze file, has no
+    base entry.
+    """
     try:
         directory = lockfile.resolve().parent
-        base = _git(directory, "merge-base", "HEAD", base_ref).strip()
-        text = _git(directory, "show", f"{base}:./{lockfile.name}")
+        commit = resolve_base_commit(directory, base_ref)
+        if not commit:
+            return None
+        text = _git(directory, "show", f"{commit}:./{lockfile.name}")
         return parse_requirements(text, lockfile)
     except (OSError, subprocess.SubprocessError, GateError):
         return None
@@ -353,6 +411,7 @@ def admit_young(
     fixes: list[str] = []
     already_locked = 0
     bases: dict[Path, list[Requirement] | None] = {}
+    warned = False
     for requirement, uploaded in young:
         label = f"{requirement.name}=={requirement.version}"
         key = normalize(requirement.name)
@@ -366,6 +425,13 @@ def admit_young(
             if source not in bases:
                 bases[source] = read_base_lockfile(source, base_ref)
             if bases[source] is None:
+                if not warned:
+                    warned = True
+                    print(
+                        "Dependency quarantine: the base lockfile could not be read, "
+                        "so no security fix or unchanged version is admitted.",
+                        file=sys.stderr,
+                    )
                 base_entries = None
                 break
             base_entries += [
