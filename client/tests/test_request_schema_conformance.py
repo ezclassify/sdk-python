@@ -36,6 +36,7 @@ from ezclassify_rest_client import (
     Assertion,
     GuideDeterminationInput,
     GuideRuleSelection,
+    GuideActor,
     GuideFindingDetermination,
 )
 
@@ -251,6 +252,11 @@ class OpenApiRequestSchemas:
                     errors.append(
                         f"{at}: {len(value)} items, the contract needs at least {argument}"
                     )
+            elif keyword == "minLength":
+                if isinstance(value, str) and len(value) < argument:
+                    errors.append(
+                        f"{at}: {_show(value)} is shorter than {argument} characters"
+                    )
             elif keyword == "pattern":
                 if isinstance(value, str) and re.search(argument, value) is None:
                     errors.append(f"{at}: {_show(value)} does not match {argument!r}")
@@ -352,13 +358,14 @@ _DETERMINATIONS = GuideDeterminationInput(
     findings=[
         GuideFindingDetermination(
             findingId="finding-1",
-            documentDigest="sha256:abc",
             decision="accepted",
             reason="Confirmed by analyst",
         )
     ],
     manualSelections=[],
 )
+
+_ACTOR = GuideActor(id="reviewer-1", name="A. Reviewer, Program Analyst")
 
 _PART_OF = {"role": "part", "partOf": {"rendered": "H//A"}}
 
@@ -531,6 +538,19 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
             "document text",
             guide_determinations=_DETERMINATIONS,
             response_profile="full",
+            document_date="2026-12-05",
+            actor=_ACTOR,
+        ),
+    ),
+    "document.decide": (
+        "document/decision",
+        lambda c: c.document.decide(
+            "document text",
+            actor=_ACTOR,
+            determination=_DETERMINATIONS.findings[0],
+            guide_determinations=_DETERMINATIONS,
+            response_profile="full",
+            document_date="2026-12-05",
         ),
     ),
 }

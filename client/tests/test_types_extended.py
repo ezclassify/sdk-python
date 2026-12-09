@@ -579,6 +579,7 @@ class TestUnmarkedSpanFromDict:
     def test_basic(self):
         s = UnmarkedSpan.from_dict(
             {
+                "scopeId": "unmarked-1",
                 "start": 10,
                 "end": 20,
                 "text": "some text",
@@ -588,6 +589,7 @@ class TestUnmarkedSpanFromDict:
         assert s.start == 10
         assert s.end == 20
         assert s.text == "some text"
+        assert s.scope_id == "unmarked-1"
 
     def test_defaults(self):
         with pytest.raises(ValidationError):
@@ -673,6 +675,7 @@ class TestDocumentAuditReportFromDict:
                 "wholeCoversParts": coverage_dict,
                 "unmarkedSpans": [
                     {
+                        "scopeId": "unmarked-1",
                         "start": 10,
                         "end": 20,
                         "text": " and more text",

@@ -741,7 +741,11 @@ class TestConstructionClosedModels:
             and issubclass(getattr(models, name), _model_helpers._ClosedOnConstruction)
         )
 
-        assert closed_on_construction == ["Assertion"]
+        assert closed_on_construction == [
+            "Assertion",
+            "GuideActor",
+            "GuideFindingDetermination",
+        ]
 
     def test_a_mistyped_keyword_on_construction_is_refused(self):
         with pytest.raises(ValidationError) as failure:

@@ -92,6 +92,8 @@ MODEL_ORDER = [
     "ContextResolution",
     "AssessmentLimitation",
     "ContentEvidenceSpan",
+    "GuideSummary",
+    "DocumentPassage",
     "GuideNomination",
     "GuideFindingDetermination",
     "ManualGuideSelectionInput",
@@ -100,12 +102,19 @@ MODEL_ORDER = [
     "GuideRuleSelection",
     "GuideFactReference",
     "AssertionSupport",
+    "GuideBasis",
+    "RenderedSurface",
+    "GuideComputedRule",
     "GuideCompiledDetail",
     "GuideCompiledResult",
     "GuideUnitEvaluation",
     "GuideContentEvaluation",
     "GuideScopeCoverage",
     "DocumentGuideAssessment",
+    "GuideActor",
+    "GuideDecisionResult",
+    "GuideDecisionRecord",
+    "DocumentDecisionResult",
     "DocumentResponseCounts",
     "DocumentResponseProjection",
     "RenderResponse",
@@ -137,6 +146,7 @@ MODEL_ORDER = [
     "ContextCrosswalkTranslationResult",
     "CtxCrosswalkDescribeResponseBody",
     "ContextDocumentAuditResult",
+    "ContextDocumentDecisionResult",
 ]
 
 JSON_TOP = {
@@ -207,7 +217,7 @@ DEFAULTS: dict[tuple[str, str], str] = {
 # from responses inherits that. A request is closed, though, and an undeclared
 # keyword passed while building one is a caller's typo that would otherwise
 # vanish before the request is sent. `Generator.closure` applies this table.
-CLOSED_ON_CONSTRUCTION = {"Assertion"}
+CLOSED_ON_CONSTRUCTION = {"Assertion", "GuideActor", "GuideFindingDetermination"}
 
 # ---------------------------------------------------------------------------
 # Schema sources.
@@ -329,7 +339,7 @@ class MissingSchemaSource(LookupError):
     """
 
 
-def descend(value: dict[str, Any], path: tuple[str, ...]) -> dict[str, Any]:
+def descend(value: Any, path: tuple[str | int, ...]) -> dict[str, Any]:
     for key in path:
         value = value[key]
     return value
@@ -552,7 +562,7 @@ class Generator:
                 if kind == "json"
                 else f"components.schemas.{root}"
             )
-            return f"INLINE_SOURCES -> {document}#/{'/'.join(path)}"
+            return f"INLINE_SOURCES -> {document}#/{'/'.join(map(str, path))}"
         if name in DEFINITION_SOURCES:
             return f"DEFINITION_SOURCES -> a JSON Schema definition named {name}"
         if name in COMPONENT_SOURCES:

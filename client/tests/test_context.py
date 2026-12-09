@@ -3068,6 +3068,7 @@ class TestDocument:
                         },
                         "unmarkedSpans": [
                             {
+                                "scopeId": "unmarked-1",
                                 "start": 20,
                                 "end": 25,
                                 "text": "extra",
@@ -3106,24 +3107,28 @@ class TestDocument:
 
 class TestErrors:
     @respx.mock
-    def test_document_error_preserves_public_code_detail_and_message(self):
+    def test_decision_error_preserves_public_code_detail_and_message(self):
         _describe_route()
-        respx.post(_ctx_url("document/audit")).mock(
+        respx.post(_ctx_url("document/decision")).mock(
             return_value=httpx.Response(
-                409,
+                400,
                 json={
-                    "error": "Guide determination is stale for the submitted document.",
+                    "error": "The finding is not in the submitted document.",
                     "code": "INVALID_INPUT",
-                    "detail": "stale-guide-determination",
+                    "detail": "unknown-finding",
                 },
             )
         )
         ctx = connect_context(_BASE, context_id=_CTX, context_version=_VER)
         with pytest.raises(EzClassifyClientError) as exc_info:
-            ctx.document.audit("HIGH")
+            ctx.document.decide(
+                "HIGH",
+                actor={"id": "a", "name": "A"},
+                determination={"findingId": "finding:9", "decision": "accepted"},
+            )
         assert exc_info.value.code == "INVALID_INPUT"
-        assert exc_info.value.detail == "stale-guide-determination"
-        assert "Guide determination is stale" in str(exc_info.value)
+        assert exc_info.value.detail == "unknown-finding"
+        assert "The finding is not in the submitted document" in str(exc_info.value)
 
     @respx.mock
     def test_op_propagates_server_error(self):
