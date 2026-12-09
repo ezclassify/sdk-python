@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@cf14241c5e3865f6b64c25b96c5d74b05ab5a2f6df67b1844b191ebd83974fde. DO NOT EDIT.
+# Code generated from vendored contracts@9b9928a04d0f6bbacde110cb0c13249610b4999139ba96626a4b88cb4602f52a. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -963,6 +963,8 @@ class GuideRule(_WireModel):
     """Guide category ID for grouping in the UI."""
     description: Optional[str] = None
     """Description of the data element this rule covers."""
+    duration: Optional[Dict[str, Any]] = None
+    """How long the rule's outcome lasts, as the guide states it."""
     id: str
     """Unique identifier within the guide."""
     keywords: List[str] = Field(default_factory=list)
@@ -986,6 +988,10 @@ class GuideRule(_WireModel):
     """
     rationale: Optional[str] = None
     """Explanation of why this outcome applies."""
+    reference: Optional[str] = None
+    """The rule's own reference in its guide, such as an item number. Shown with the
+    guide's name when the rule may apply.
+    """
     when: Optional[Union[str, List[str], Dict[str, Any]]] = None
     """When present, the rule is computed: it activates when this block holds over the
     rules the user selected, and it is not offered as a checkbox.
@@ -1065,7 +1071,8 @@ class EvaluationResult(_WireModel):
     """
     effective_markings: List[str] = Field(alias='effectiveMarkings')
     """The marking each contributing rule's outcome resolves to. Overridden rules
-    contribute none.
+    contribute none. In the detail of a guide compiled result, each is written as the
+    marking's own text, as `aggregatedMarking` is there.
     """
     guide_id: Optional[str] = Field(default=None, alias='guideId')
     """The id of the guide evaluated. Absent when the result combines several guides."""
@@ -1480,8 +1487,14 @@ class AuditWhole(_WireModel):
     """Frozen byte-offset encoding."""
 
 class UnmarkedSpan(_WireModel):
-    """A document range not governed by an authored marking."""
+    """A document range not governed by an authored marking: the text one part marking
+    would govern.
+    """
 
+    scope_id: str = Field(alias='scopeId')
+    """`unmarked-` followed by the span's one-based position among the unmarked spans.
+    Guide results for the span carry the same id.
+    """
     start: int
     """Zero-based inclusive offset in the accepted document."""
     end: int
@@ -1851,7 +1864,26 @@ class DocumentAuditReport(_WireModel):
     guide_assessment: Optional[DocumentGuideAssessment] = Field(alias='guideAssessment')
     """Guide compilation dimension, or null when no guide applies."""
     limitations: List[AssessmentLimitation]
-    """Document-level assessment limitations."""
+    """Document-level assessment limitations. With scope `guide`, a code is one of:
+
+    - `duration-not-resolved`: a rule states a duration in years and there is no
+      `documentDate`, counting it passes the last year a date can name, or the scheme's
+      provenance names no concept for that kind of duration.
+    - `duration-not-combined`: a rule that applies states no duration and its outcome
+      states no end, its outcome states an end other than its duration, or it states a
+      duration and its own outcome does not meet the scheme's provenance `when` though
+      the marking does.
+    - `basis-not-combined`: rules of more than one guide, and no concept for several.
+    - `fact-not-written`: the guidance or the record states a fact in a category that no
+      output the scheme declares writes, so no text shows it. A fact the scheme infers,
+      repairs or fills by default is not reported. The reason names the category.
+
+    Each rule's duration is a fact of its own outcome, and the scheme's rollup combines
+    the outcomes. Where the rollup cannot tell ends apart it keeps every one, and the
+    scheme's own checks judge the surface that writes them. A duration limitation makes
+    the surface that writes the duration not valid, so no valid surface carries an end
+    that could not be worked out.
+    """
 
 class ContextResolution(_WireModel):
     """Resolution identity shared by every branch of one Context operation."""
@@ -1896,9 +1928,14 @@ class GuideNomination(_WireModel):
     """Evidence-preserving lexical nomination requiring analyst review."""
 
     finding_id: str = Field(alias='findingId')
-    """Deterministic identity of this evidence occurrence."""
-    document_digest: str = Field(alias='documentDigest')
-    """Digest of the exact scanned document bytes."""
+    """Deterministic identity of this finding: the content address of the rule and the
+    passage it was found in. It depends on the rule and the passage's words only, so it
+    stays the same while that passage reads the same, wherever it moves, and a decision
+    carries across revisions of the scheme and the composition. Identical passages of
+    one rule are told apart by their order in the document. It changes, and the finding
+    is asked about again, when the rule itself or the passage's words change. Markings
+    in the passage do not count.
+    """
     origin: Literal['lexical']
     """Nomination source; lexical evidence is never authoritative itself.
 
@@ -1911,24 +1948,59 @@ class GuideNomination(_WireModel):
     """
     rule: RuleReference
     """Qualified rule nominated by the evidence."""
+    rule_name: str = Field(alias='ruleName')
+    """The rule's name."""
+    reference: Optional[str] = None
+    """The rule's reference in its guide, such as an item number."""
+    description: Optional[str] = None
+    """The rule's text, as written."""
+    rationale: Optional[str] = None
+    """The rule's remarks, as written."""
+    duration: Optional[Dict[str, Any]] = None
+    """How long the rule's outcome lasts, as the guide states it."""
+    passage: Dict[str, Any]
+    """The passage the evidence was found in: what the author is asked about."""
     evidence: List[ContentEvidenceSpan]
     """Evidence occurrences supporting the nomination."""
     proposed_assertions: List[AssertionReference] = Field(alias='proposedAssertions')
     """Assertions the rule would propose if accepted."""
-    rationale: Optional[str] = None
-    """Rule-authored explanation for the nomination."""
+    proposed_rendered: str = Field(alias='proposedRendered')
+    """What the rule's outcome reads as in the scheme, for display. A rule that states a
+    marking shows it as stated. Facts the rule names are written as a marking's own text
+    is, as `GuideCompiledResult.rendered` describes.
+    """
+    scope_id: str = Field(alias='scopeId')
+    """The scope id of the unit the finding is about: the part or unmarked span that holds
+    all of its evidence, else `document`. A nomination whose evidence spans more than
+    one unit belongs to `document`.
+    """
+    covered: StrictBool
+    """Whether the authored marking of the finding's unit already meets what its rule calls
+    for there. A covered finding is not a question; accepting it cites the rule.
+    """
 
 class GuideFindingDetermination(_WireModel):
     """Records an explicit analyst decision about one lexical nomination."""
 
     finding_id: str = Field(alias='findingId')
-    """Stable identifier of the exact nominated occurrence."""
-    document_digest: str = Field(alias='documentDigest')
-    """Digest of the exact document revision reviewed."""
+    """The nominated occurrence decided on. Its identifier is the content address of the
+    rule and the passage it was found in. It depends on the rule and the passage's words
+    only, so it stays the same while that passage reads the same, wherever it moves, and
+    a decision carries across revisions of the scheme and the composition. Identical
+    passages of one rule are told apart by their order in the document. It changes, and
+    the finding is asked about again, when the rule itself or the passage's words
+    change. Markings in the passage do not count. The audit ignores a determination
+    naming a finding the document does not hold; the decision route refuses a decision
+    on one with `unknown-finding`.
+    """
     decision: Annotated[Union[Literal['accepted', 'rejected'], str], _KnownOnConstruction]
     """Analyst decision for the nominated occurrence."""
-    reason: str
-    """Analyst-supplied reason for the decision."""
+    reason: Optional[str] = None
+    """Optional note from the analyst on the decision. It may run to several lines. The
+    runtime refuses a reason that contains a control character other than a line break
+    or a tab, with 400 `INVALID_INPUT` and the detail `invalid-reason`. It sets no limit
+    on its length beyond the deployment's request body limit.
+    """
     proposal_origin: Optional[Annotated[Union[Literal['analyst-authored', 'agent-drafted', 'host-imported'], str], _KnownOnConstruction]] = Field(default=None, alias='proposalOrigin')
     """Optional provenance for how the decision proposal was drafted."""
 
@@ -2028,19 +2100,49 @@ class GuideCompiledResult(_WireModel):
     """Effective compiled assertions, listed in print order as a validate result's are.
     """
     rendered: str
-    """Scheme-rendered marking for the compiled assertions."""
+    """The marking's own text: the facts its own output writes. For a scheme that declares
+    `render.surfaces`, the own output is the default scope's surface in the view the
+    marking's role takes there, which writes the facts of that scope its formats bind.
+    For a scheme that declares one format for every marking, it is that format, which
+    writes every category it binds, whatever the category's scope. A view's case writes
+    only where it holds for the marking's facts. Facts another declared output writes
+    are in `surfaces`; a fact the guidance or the record states that no declared output
+    writes is reported as the limitation `fact-not-written`. Empty when the own output
+    writes none of the marking's facts.
+    """
     valid: StrictBool
-    """Whether the compiled marking stands once settled, as `ValidateResult.valid` defines
-    it.
+    """Whether the marking's own text stands: no entry of `errors` is an error, as
+    `ValidateResult.valid` defines it. Each entry of `surfaces` carries its own, so a
+    host can tell an output that stands from one that does not. `detail.process` judges
+    every fact and keeps every error.
     """
     errors: List[ValidationError]
-    """Validation errors from scheme processing."""
+    """The errors about what the marking's own output writes: an error whose category is
+    one it writes, that names a concept of such a category, or that breaks a scheme rule
+    whose condition or action names such a category, and an error that names no category
+    and no concept. An error that no entry of `surfaces` reports is reported here too,
+    so every error of the judgment stands against some output.
+    """
     warnings: List[EngineWarning]
     """Non-fatal scheme-processing warnings."""
+    surfaces: List[Dict[str, Any]]
+    """Each other scope whose output writes a fact of the marking, such as a record of
+    authority, written and judged as that scope, in scheme order. For a scheme that
+    declares `render.surfaces`, a scope's output is its surface in its default view. For
+    a scheme that declares one format for every marking, it is the first other format
+    whose surfaces name the scope and leave out the default scope. A category default
+    the scheme fills there counts, as the scheme's own rendering writes it.
+    """
+    basis: List[Dict[str, Any]]
+    """Each accepted rule the marking rests on, one entry for each rule, ordered by guide
+    id and version and then by the rule's place in its guide. Empty when the scheme
+    records no basis. What the marking itself records is the scheme's: see
+    `SchemeProvenanceBasisDoc`.
+    """
     direct_rules: List[RuleReference] = Field(alias='directRules')
     """Direct rules contributing to the result."""
-    computed_rules: List[RuleReference] = Field(alias='computedRules')
-    """Computed rules contributing to the result."""
+    computed_rules: List[Dict[str, Any]] = Field(alias='computedRules')
+    """The computed rules the decided rules activated, and which ones activated each."""
     overridden_rules: List[RuleReference] = Field(alias='overriddenRules')
     """Rules replaced by active overrides."""
     support_ids: List[str] = Field(alias='supportIds')
@@ -2059,8 +2161,6 @@ class GuideUnitEvaluation(_WireModel):
     """Zero-based exclusive UTF-8 byte offset."""
     offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
     """Frozen byte-offset encoding."""
-    finding_ids: List[str] = Field(alias='findingIds')
-    """Nomination IDs whose evidence belongs to this unit."""
     determined: Optional[GuideCompiledResult]
     """Compilation over accepted findings and manual selections."""
     projected: Optional[GuideCompiledResult]
@@ -2074,11 +2174,16 @@ class GuideContentEvaluation(_WireModel):
     nominations: List[GuideNomination]
     """Canonically ordered lexical nominations."""
     determinations: List[GuideFindingDetermination]
-    """Validated analyst decisions."""
+    """The analyst decisions applied. One naming a finding the document no longer holds is
+    not listed, so a host prunes by comparing.
+    """
     manual_selections: List[ManualGuideSelection] = Field(alias='manualSelections')
     """Validated qualified manual selections."""
     unresolved_finding_ids: List[str] = Field(alias='unresolvedFindingIds')
-    """Nomination IDs awaiting analyst decision."""
+    """Nomination IDs the author still has to answer: those with no decision whose unit's
+    marking does not already cover them. A covered nomination without a decision is in
+    none of the accepted, rejected and unresolved lists.
+    """
     accepted_finding_ids: List[str] = Field(alias='acceptedFindingIds')
     """Accepted nomination IDs."""
     rejected_finding_ids: List[str] = Field(alias='rejectedFindingIds')
@@ -2091,7 +2196,16 @@ class GuideContentEvaluation(_WireModel):
     """Guide-dimension limitations."""
 
 class GuideScopeCoverage(_WireModel):
-    """Coverage of one unit against determined and projected requirements."""
+    """Coverage of one unit against determined and projected requirements. Each report
+    compares the authored marking with the facts the compiled marking's own output
+    writes, as `GuideCompiledResult.rendered` describes, and its `rendered` is that
+    compiled marking's own text. A category default the scheme fills is no part of what
+    the compiled marking requires. With no authored marking, every other such fact is
+    missing, whether or not the compiled marking stands on its own, and the unit is
+    covered only when there are none. Either way `missingLabels` are spelled as the
+    output writes them, and each fact in `missing` carries the source the compiled
+    marking gives it: `guide` for what the guidance states.
+    """
 
     scope_id: str = Field(alias='scopeId')
     """Unit scope identifier."""
@@ -2104,11 +2218,17 @@ class DocumentGuideAssessment(_WireModel):
     """Guide dimension of a document audit."""
 
     status: Union[Literal['not-evaluated', 'no-findings', 'pending-determination', 'determined-sufficient', 'determined-insufficient'], str]
-    """Conservative status of the determined compilation."""
+    """Conservative status of the determined compilation: `determined-insufficient` when
+    any unit, whole or part, is not covered.
+    """
+    guides: List[Dict[str, Any]]
+    """Every guide the audit searched, in the order the Context holds them."""
     nomination_count: int = Field(alias='nominationCount')
     """Number of lexical nominations."""
     unresolved_count: int = Field(alias='unresolvedCount')
-    """Number of unresolved nominations."""
+    """Number of nominations the author still has to answer, as
+    `GuideContentEvaluation.unresolvedFindingIds` defines them.
+    """
     accepted_count: int = Field(alias='acceptedCount')
     """Number of accepted nominations."""
     rejected_count: int = Field(alias='rejectedCount')
@@ -2124,9 +2244,19 @@ class DocumentGuideAssessment(_WireModel):
     projected_required_whole: Optional[GuideCompiledResult] = Field(alias='projectedRequiredWhole')
     """Advisory whole-document requirement including unresolved facts."""
     determined_whole_coverage: Optional[CoverageReport] = Field(alias='determinedWholeCoverage')
-    """Authored whole coverage of the determined requirement."""
+    """Authored whole coverage of the determined requirement, compared on the facts its own
+    output writes, as `GuideScopeCoverage` describes. The whole is covered only when
+    every occurrence of it meets the requirement. Null in two cases: there is no
+    determined requirement, or there is one and an authored whole cannot be read, so it
+    cannot be compared with the compiled marking. A client tells them apart by
+    `determinedRequiredWhole`, which is null in the first case, and by `status`, which
+    is `not-evaluated` in the second.
+    """
     projected_whole_coverage: Optional[CoverageReport] = Field(alias='projectedWholeCoverage')
-    """Authored whole coverage of the projected requirement."""
+    """Authored whole coverage of the projected requirement, compared as
+    `determinedWholeCoverage` is. Null in the same two cases, judged against
+    `projectedRequiredWhole`.
+    """
 
 class DocumentResponseCounts(_WireModel):
     """Counts the full, unprojected semantic result of a document operation."""
@@ -2886,6 +3016,7 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                'guideAssessment': 'DocumentGuideAssessment',
                                'limitations': {'i': 'AssessmentLimitation'}}},
  'DocumentGuideAssessment': {'r': [('status', False),
+                                   ('guides', False),
                                    ('nominationCount', False),
                                    ('unresolvedCount', False),
                                    ('acceptedCount', False),
@@ -2896,7 +3027,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                    ('projectedRequiredWhole', True),
                                    ('determinedWholeCoverage', True),
                                    ('projectedWholeCoverage', True)],
-                             'p': {'evaluation': 'GuideContentEvaluation',
+                             'p': {'guides': {'i': 'GuideSummary'},
+                                   'evaluation': 'GuideContentEvaluation',
                                    'unitCoverage': {'i': 'GuideScopeCoverage'},
                                    'determinedRequiredWhole': 'GuideCompiledResult',
                                    'projectedRequiredWhole': 'GuideCompiledResult',
@@ -2910,6 +3042,9 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                   ('scopeId', False),
                                   ('validation', False)],
                             'p': {'validation': 'MarkingValidation'}},
+ 'DocumentPassage': {'r': [('start', False),
+                           ('end', False),
+                           ('offsetEncoding', False)]},
  'DocumentResponseCounts': {'r': [('nominations', False),
                                   ('evidenceSpans', False),
                                   ('guideUnits', False)]},
@@ -2918,7 +3053,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                       ('omittedFields', False),
                                       ('counts', False)],
                                 'p': {'counts': 'DocumentResponseCounts'}},
- 'DocumentUnmarkedSpan': {'r': [('start', False),
+ 'DocumentUnmarkedSpan': {'r': [('scopeId', False),
+                                ('start', False),
                                 ('end', False),
                                 ('offsetEncoding', False)]},
  'DocumentWholeOccurrence': {'r': [('marking', False),
@@ -2970,6 +3106,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                 'p': {'categoryTiers': 'CategoryTierMap',
                       'headers': {'i': 'FormatHeaderAssociation'},
                       'syntax': 'FormatSyntax'}},
+ 'GuideBasis': {'r': [('citation', False), ('rule', False)],
+                'p': {'rule': 'RuleReference'}},
  'GuideBreakdownEntry': {'r': [('rule', False),
                                ('outcome', False),
                                ('isComputed', False),
@@ -2985,6 +3123,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                ('valid', False),
                                ('errors', False),
                                ('warnings', False),
+                               ('surfaces', False),
+                               ('basis', False),
                                ('directRules', False),
                                ('computedRules', False),
                                ('overriddenRules', False),
@@ -2992,10 +3132,15 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                          'p': {'assertions': {'i': 'Assertion'},
                                'errors': {'i': 'ValidationError'},
                                'warnings': {'i': 'Warning'},
+                               'surfaces': {'i': 'RenderedSurface'},
+                               'basis': {'i': 'GuideBasis'},
                                'directRules': {'i': 'RuleReference'},
-                               'computedRules': {'i': 'RuleReference'},
+                               'computedRules': {'i': 'GuideComputedRule'},
                                'overriddenRules': {'i': 'RuleReference'},
                                'detail': 'GuideCompiledDetail'}},
+ 'GuideComputedRule': {'r': [('rule', False), ('activatedBy', False)],
+                       'p': {'rule': 'RuleReference',
+                             'activatedBy': {'i': 'RuleReference'}}},
  'GuideContentEvaluation': {'r': [('documentDigest', False),
                                   ('nominations', False),
                                   ('determinations', False),
@@ -3016,18 +3161,20 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                              'p': {'findings': {'i': 'GuideFindingDetermination'},
                                    'manualSelections': {'i': 'ManualGuideSelectionInput'}}},
  'GuideFactReference': {'r': [('kind', False), ('factId', False)]},
- 'GuideFindingDetermination': {'r': [('findingId', False),
-                                     ('documentDigest', False),
-                                     ('decision', False),
-                                     ('reason', False)]},
+ 'GuideFindingDetermination': {'r': [('findingId', False), ('decision', False)]},
  'GuideMatchSpec': {'r': [('type', False)]},
  'GuideNomination': {'r': [('findingId', False),
-                           ('documentDigest', False),
                            ('origin', False),
                            ('rule', False),
+                           ('ruleName', False),
+                           ('passage', False),
                            ('evidence', False),
-                           ('proposedAssertions', False)],
+                           ('proposedAssertions', False),
+                           ('proposedRendered', False),
+                           ('scopeId', False),
+                           ('covered', False)],
                      'p': {'rule': 'RuleReference',
+                           'passage': 'DocumentPassage',
                            'evidence': {'i': 'ContentEvidenceSpan'},
                            'proposedAssertions': {'i': 'AssertionReference'}}},
  'GuideRule': {'r': [('id', False), ('name', False), ('outcome', False)],
@@ -3057,9 +3204,12 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                               ('projectedCoverage', True)],
                         'p': {'determinedCoverage': 'CheckCoverageResult',
                               'projectedCoverage': 'CheckCoverageResult'}},
+ 'GuideSummary': {'r': [('id', False),
+                        ('kind', False),
+                        ('name', False),
+                        ('version', False)]},
  'GuideUnitEvaluation': {'r': [('determined', True),
                                ('end', False),
-                               ('findingIds', False),
                                ('offsetEncoding', False),
                                ('projected', True),
                                ('scopeId', False),
@@ -3222,6 +3372,12 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
  'RenderResult': {'r': [('rendered', False), ('assessment', False)],
                   'p': {'assessment': 'RenderAssessment'}},
  'RenderResultsByFormat': {'v': 'RenderResult', 'd': []},
+ 'RenderedSurface': {'r': [('scopeId', False),
+                           ('label', False),
+                           ('rendered', False),
+                           ('valid', False),
+                           ('errors', False)],
+                     'p': {'errors': {'i': 'ValidationError'}}},
  'RuleReference': {'r': [('artifact', False), ('ruleId', False), ('ruleDigest', False)],
                    'p': {'artifact': 'ArtifactReference'}},
  'RuleWhen': {'u': [{'k': 'array'},
