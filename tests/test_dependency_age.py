@@ -7,6 +7,7 @@ subprocess against an in-process HTTP server that mimics
 touched. The base lockfile comes from a throwaway git repository.
 """
 
+import importlib.util
 import json
 import os
 import subprocess
@@ -1024,12 +1025,21 @@ def test_a_version_that_is_not_pep_440_is_refused_even_with_an_advisory(
 
 
 def _gate():
-    import importlib.util
-
-    spec = importlib.util.spec_from_file_location("check_dependency_age", SCRIPT)
+    """The gate script imported once under its own name, registered in
+    ``sys.modules`` before it runs, as the import system does (dataclasses looks
+    its defining module up there)."""
+    name = "check_dependency_age"
+    if name in sys.modules:
+        return sys.modules[name]
+    spec = importlib.util.spec_from_file_location(name, SCRIPT)
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
+    sys.modules[name] = module
+    try:
+        spec.loader.exec_module(module)
+    except BaseException:
+        del sys.modules[name]
+        raise
     return module
 
 
