@@ -1,7 +1,7 @@
 """Python client for the EzClassify REST API.
 
-Validates security markings and sensitivity labels, combines portion marks into
-an overall marking, and checks access. Needs a running EzClassify runtime::
+Validates security markings and sensitivity labels, rolls up input markings,
+and checks access. Needs a running EzClassify runtime::
 
     from ezclassify_rest_client import connect_context
 
