@@ -6,6 +6,7 @@ from pydantic import ValidationError as PydanticValidationError
 from ezclassify_rest_client import (
     AccessDecision,
     AccessRuleResult,
+    AggregateExplanation,
     AggregateResult,
     Assertion,
     ContextSchemeAggregateResult,
@@ -430,6 +431,26 @@ class TestSuggestion:
 
 
 class TestAggregateResult:
+    @pytest.mark.parametrize("shared", [[], ["A"]])
+    def test_intersection_before_fallback_is_typed(self, shared):
+        decision = {
+            "operation": "intersect",
+            "category": "audience",
+            "reason": "The shared list requires a fallback.",
+            "intersection": shared,
+            "fallbackApplied": "LIMITED",
+            "pipelineId": "sharing",
+            "step": 2,
+        }
+        result = AggregateResult.from_dict(_aggregate_wire(explanations=[decision]))
+        explanation = result.explanations[0]
+        assert isinstance(explanation, AggregateExplanation)
+        assert explanation.intersection == shared
+        assert explanation.fallback_applied == "LIMITED"
+        assert explanation.pipeline_id == "sharing"
+        assert explanation.step == 2
+        assert explanation.reason == decision["reason"]
+
     def test_from_dict(self):
         r = AggregateResult.from_dict(_aggregate_wire())
         assert r.rendered == "M"

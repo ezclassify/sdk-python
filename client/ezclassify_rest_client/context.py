@@ -1224,10 +1224,9 @@ class CtxScheme:
                 default that writes every other surface's scope beside its
                 own, alone. A named output is written alone.
             surface: Optional validation surface of the rollup, named with
-                one of the scheme's scope ids. Omitted, the marking is
-                evaluated as a whole and every required category it owns must
-                be covered; given a scope id, only the required categories
-                that surface owns are demanded.
+                one of the scheme's scope ids. Selecting a surface limits
+                unconditional category checks to that surface. Conditional
+                whole requirements always apply to the rollup.
             context: Optional processing context, forwarded verbatim to the
                 engine. A role given here describes the markings the rollup
                 reads; the rollup itself is a whole and is written as one.

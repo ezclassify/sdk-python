@@ -27,6 +27,7 @@ from ezclassify_rest_client.models import (
     CoverageReport,
     ConceptDescription,
     DocumentAuditReport,
+    DocumentWholeSurface,
     Fix,
     MarkingValidation,
     Notice,
@@ -559,6 +560,29 @@ class TestAuditWholeFromDict:
         assert w.start == 0
         assert w.end == 7
 
+    def test_discontiguous_surfaces_preserve_original_byte_offsets(self) -> None:
+        banner = {
+            "marking": "HIGH",
+            "start": 0,
+            "end": 4,
+            "offsetEncoding": "utf-8-bytes",
+        }
+        footer = {
+            "surface": "footer",
+            "marking": "CA",
+            "start": 55,
+            "end": 57,
+            "offsetEncoding": "utf-8-bytes",
+        }
+        whole = AuditWhole.from_dict(
+            {**banner, "surfaces": [{**banner, "surface": "banner"}, footer]}
+        )
+        assert whole.surfaces is not None
+        assert isinstance(whole.surfaces[1], DocumentWholeSurface)
+        assert whole.surfaces[1].model_dump(by_alias=True) == footer
+        assert whole.end == 4
+        assert AuditWhole.from_dict(banner).surfaces is None
+
     def test_defaults(self):
         with pytest.raises(ValidationError):
             AuditWhole.from_dict({})
@@ -688,9 +712,14 @@ class TestDocumentAuditReportFromDict:
                 "documentDigest": "sha256:doc",
                 "guideAssessment": None,
                 "limitations": [],
-                "markingRequirements": {"whole": False, "part": False},
+                "markingRequirements": {
+                    "whole": True,
+                    "part": False,
+                    "wholeCategories": ["region"],
+                },
             }
         )
+        assert r.marking_requirements["wholeCategories"] == ["region"]
         assert r.whole == "HIGH/CA"
         assert len(r.wholes) == 1
         assert r.whole_validation is not None
