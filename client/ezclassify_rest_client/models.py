@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@9b9928a04d0f6bbacde110cb0c13249610b4999139ba96626a4b88cb4602f52a. DO NOT EDIT.
+# Code generated from vendored contracts@90c35a40f8260bf1f10099680982cde92ea4e46e58a738fa2b2b116ad176c894. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -397,6 +397,10 @@ class ValidateResult(_WireModel):
     """What the scheme's rules find wrong with the settled marking. Any entry makes `valid`
     false.
     """
+    explanations: Optional[List[Dict[str, Any]]] = None
+    """How the supplied `parts` combined for comparison with the whole. Omitted when the
+    engine made no rollup decisions for those parts.
+    """
     input_was_valid: StrictBool = Field(alias='inputWasValid')
     """True when the text or facts as given needed no change to stand.
 
@@ -620,6 +624,10 @@ class ExplanationTrace(_WireModel):
 
     entries: List[TraceEntry]
     """Every step the pipeline took, in the order it took them."""
+    explanations: Optional[List[Dict[str, Any]]] = None
+    """How the supplied `parts` combined for comparison with the whole. Omitted when the
+    engine made no rollup decisions for those parts.
+    """
     final_assertions: List[Assertion] = Field(alias='finalAssertions')
     """The assertions the pipeline settled on, listed in print order as a validate result's
     `assertions` are.
@@ -716,6 +724,8 @@ class AggregateResult(_WireModel):
     """
     errors: List[ValidationError]
     """The constraints the combined marking violates."""
+    explanations: Optional[List[Dict[str, Any]]] = None
+    """Decisions that produced the combined marking, in execution order."""
     notices: List[Notice]
     """The notices the scheme attaches to the concepts in `assertions`, collected the same
     way `SchemeEngine.collectNotices()` collects them. Always present, empty when the
@@ -1074,6 +1084,11 @@ class EvaluationResult(_WireModel):
     contribute none. In the detail of a guide compiled result, each is written as the
     marking's own text, as `aggregatedMarking` is there.
     """
+    explanations: Optional[List[Dict[str, Any]]] = None
+    """Decisions that combined the contributing rules' markings, in execution order within
+    each target scheme. In a compiled result, the decisions appear on the compiled
+    result itself.
+    """
     guide_id: Optional[str] = Field(default=None, alias='guideId')
     """The id of the guide evaluated. Absent when the result combines several guides."""
     selected_rules: List[GuideRule] = Field(alias='selectedRules')
@@ -1150,6 +1165,9 @@ class CoverageReport(_WireModel):
     round-trip.
     """
 
+    explanations: Optional[List[Dict[str, Any]]] = None
+    """Decisions that produced the children's rollup in `rendered`, in execution order.
+    """
     covered: StrictBool
     """Whether the parent covers the children. True when `missing` and `excess` are both
     empty and no rollup was refused. False otherwise; `missing`, `excess` and `refusals`
@@ -1477,6 +1495,10 @@ class MarkingValidation(_WireModel):
 class AuditWhole(_WireModel):
     """One authored document-wide marking occurrence."""
 
+    surfaces: Optional[List[Dict[str, Any]]] = None
+    """Separately located surfaces associated with this occurrence. Each has its own byte
+    range in the original document. Omitted when empty.
+    """
     marking: str
     """The whole marking as the document writes it."""
     start: int
@@ -1668,7 +1690,7 @@ class CategoryView(_WireModel):
     label: str
     """Resolved human-readable label (always a plain string)."""
     required: Optional[StrictBool] = None
-    """Whether at least one concept is required for a valid marking."""
+    """Whether this category requires a concept on its own validation surface."""
     single: Optional[StrictBool] = None
     """Whether only one concept can be selected in this category."""
     rollup: Any
@@ -1839,7 +1861,8 @@ class DocumentAuditReport(_WireModel):
     marking_requirements: Dict[str, Any] = Field(alias='markingRequirements')
     """Evaluated canonical marking requirements, independent of discovered evidence."""
     whole: Optional[str]
-    """First authored document-wide marking, or null when absent."""
+    """First authored whole with its associated surfaces combined, or null when absent.
+    """
     wholes: List[AuditWhole]
     """Every authored document-wide marking occurrence."""
     whole_validation: Optional[MarkingValidation] = Field(alias='wholeValidation')
@@ -2173,6 +2196,8 @@ class GuideCompiledDetail(_WireModel):
 class GuideCompiledResult(_WireModel):
     """Deterministic guide compilation for one authority basis and unit."""
 
+    explanations: Optional[List[Dict[str, Any]]] = None
+    """Decisions that combined the contributing rules' markings, in execution order."""
     assertions: List[Assertion]
     """Effective compiled assertions, listed in print order as a validate result's are.
     """
@@ -2858,6 +2883,9 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                             'comparisons': {'i': 'AccessComparisonResult'},
                             'rule': 'RuleReference',
                             'modernizedFrom': {'i': 'ConceptModernization'}}},
+ 'AggregateExplanation': {'r': [('operation', False),
+                                ('category', False),
+                                ('reason', False)]},
  'AggregateResult': {'r': [('assertions', False),
                            ('rendered', False),
                            ('valid', False),
@@ -2866,7 +2894,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                            ('appliedFixes', False),
                            ('proposedFixes', False),
                            ('notices', False)],
-                     'p': {'assertions': {'i': 'Assertion'},
+                     'p': {'explanations': {'i': 'AggregateExplanation'},
+                           'assertions': {'i': 'Assertion'},
                            'displayColor': 'ConceptColor',
                            'errors': {'i': 'ValidationError'},
                            'warnings': {'i': 'Warning'},
@@ -2906,7 +2935,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                ('excess', False),
                                ('excessLabels', False),
                                ('rendered', False)],
-                         'p': {'missing': {'i': 'Assertion'},
+                         'p': {'explanations': {'i': 'AggregateExplanation'},
+                               'missing': {'i': 'Assertion'},
                                'excess': {'i': 'Assertion'},
                                'refusals': {'i': 'ValidationError'}}},
  'CompositeEncodingField': {'r': [('name', False), ('type', False)]},
@@ -3251,7 +3281,13 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
  'DocumentWholeOccurrence': {'r': [('marking', False),
                                    ('start', False),
                                    ('end', False),
-                                   ('offsetEncoding', False)]},
+                                   ('offsetEncoding', False)],
+                             'p': {'surfaces': {'i': 'DocumentWholeSurface'}}},
+ 'DocumentWholeSurface': {'r': [('surface', False),
+                                ('marking', False),
+                                ('start', False),
+                                ('end', False),
+                                ('offsetEncoding', False)]},
  'EmbeddedMarkingStyle': {'r': [('pattern', False), ('template', False)]},
  'EvaluationResult': {'r': [('selectedRules', False),
                             ('activeComputedRules', False),
@@ -3259,7 +3295,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                             ('aggregatedMarking', False),
                             ('breakdown', False),
                             ('contributingBreakdown', False)],
-                      'p': {'selectedRules': {'i': 'GuideRule'},
+                      'p': {'explanations': {'i': 'AggregateExplanation'},
+                            'selectedRules': {'i': 'GuideRule'},
                             'activeComputedRules': {'i': 'GuideRule'},
                             'breakdown': {'i': 'GuideBreakdownEntry'},
                             'contributingBreakdown': {'i': 'GuideBreakdownEntry'}}},
@@ -3271,7 +3308,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                             ('inferences', False),
                             ('finalAssertions', False),
                             ('rendered', False)],
-                      'p': {'entries': {'i': 'TraceEntry'},
+                      'p': {'explanations': {'i': 'AggregateExplanation'},
+                            'entries': {'i': 'TraceEntry'},
                             'repairs': {'i': 'TraceRepair'},
                             'validationErrors': {'i': 'TraceValidationIssue'},
                             'inferences': {'i': 'TraceInference'},
@@ -3321,7 +3359,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                ('computedRules', False),
                                ('overriddenRules', False),
                                ('supportIds', False)],
-                         'p': {'assertions': {'i': 'Assertion'},
+                         'p': {'explanations': {'i': 'AggregateExplanation'},
+                               'assertions': {'i': 'Assertion'},
                                'errors': {'i': 'ValidationError'},
                                'warnings': {'i': 'Warning'},
                                'surfaces': {'i': 'RenderedSurface'},
@@ -3548,7 +3587,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                          ('renders', False),
                          ('valid', False),
                          ('warnings', False)],
-                   'p': {'assertions': {'i': 'Assertion'},
+                   'p': {'explanations': {'i': 'AggregateExplanation'},
+                         'assertions': {'i': 'Assertion'},
                          'errors': {'i': 'ValidationError'},
                          'warnings': {'i': 'Warning'},
                          'appliedFixes': {'i': 'Change'},
@@ -3713,7 +3753,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                           ('rendered', False),
                           ('assessment', False),
                           ('notices', False)],
-                    'p': {'assertions': {'i': 'Assertion'},
+                    'p': {'explanations': {'i': 'AggregateExplanation'},
+                          'assertions': {'i': 'Assertion'},
                           'errors': {'i': 'ValidationError'},
                           'warnings': {'i': 'Warning'},
                           'appliedFixes': {'i': 'Change'},
