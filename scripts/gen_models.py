@@ -78,6 +78,7 @@ MODEL_ORDER = [
     "StructuralViewCategory",
     "StructuralView",
     "MarkingValidation",
+    "DocumentWholeSurface",
     "AuditWhole",
     "UnmarkedSpan",
     "AuditPart",
