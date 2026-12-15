@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@9b9928a04d0f6bbacde110cb0c13249610b4999139ba96626a4b88cb4602f52a. DO NOT EDIT.
+# Code generated from vendored contracts@b6cd65d4b72b7bf93da1c241a6cdd334964ab86eb84c0bde65d650a216337ea7. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -340,6 +340,34 @@ class ConceptColor(_WireModel):
     text: str
     """Text/foreground color as a CSS hex string."""
 
+class AggregateExplanation(_WireModel):
+    """One decision in a rollup. Later steps can replace an intermediate result. Read the
+    final marking from the result that carries these decisions.
+    """
+
+    operation: str
+    """The rollup operator or pipeline action that made the decision."""
+    category: str
+    """Id of the category the decision concerns."""
+    reason: str
+    """Why the operation produced this outcome for the contributing markings."""
+    concepts: Optional[List[str]] = None
+    """Concept ids selected or affected by the operation."""
+    intersection: Optional[List[str]] = None
+    """Concept ids common to the contributors before any fallback. An empty array means
+    they shared no concept in the intersection.
+    """
+    categories: Optional[List[str]] = None
+    """Category ids considered together by a cross-category operation."""
+    fallback_applied: Optional[str] = Field(default=None, alias='fallbackApplied')
+    """Id of the concept the scheme substituted for the intersection."""
+    scheme_id: Optional[str] = Field(default=None, alias='schemeId')
+    """Target scheme id when the evaluation combines results from several schemes."""
+    pipeline_id: Optional[str] = Field(default=None, alias='pipelineId')
+    """Id of the rollup pipeline that made this decision."""
+    step: Optional[int] = None
+    """One-based position of the step within its pipeline."""
+
 class ValidateResult(_WireModel):
     """What validate answers about one marking: the facts it states once settled, whether
     they stand, and what a reader needs to show why not.
@@ -396,6 +424,10 @@ class ValidateResult(_WireModel):
     errors: List[ValidationError]
     """What the scheme's rules find wrong with the settled marking. Any entry makes `valid`
     false.
+    """
+    explanations: Optional[List[AggregateExplanation]] = None
+    """How the supplied `parts` combined for comparison with the whole. Omitted when the
+    engine made no rollup decisions for those parts.
     """
     input_was_valid: StrictBool = Field(alias='inputWasValid')
     """True when the text or facts as given needed no change to stand.
@@ -620,6 +652,10 @@ class ExplanationTrace(_WireModel):
 
     entries: List[TraceEntry]
     """Every step the pipeline took, in the order it took them."""
+    explanations: Optional[List[AggregateExplanation]] = None
+    """How the supplied `parts` combined for comparison with the whole. Omitted when the
+    engine made no rollup decisions for those parts.
+    """
     final_assertions: List[Assertion] = Field(alias='finalAssertions')
     """The assertions the pipeline settled on, listed in print order as a validate result's
     `assertions` are.
@@ -716,6 +752,8 @@ class AggregateResult(_WireModel):
     """
     errors: List[ValidationError]
     """The constraints the combined marking violates."""
+    explanations: Optional[List[AggregateExplanation]] = None
+    """Decisions that produced the combined marking, in execution order."""
     notices: List[Notice]
     """The notices the scheme attaches to the concepts in `assertions`, collected the same
     way `SchemeEngine.collectNotices()` collects them. Always present, empty when the
@@ -1074,6 +1112,11 @@ class EvaluationResult(_WireModel):
     contribute none. In the detail of a guide compiled result, each is written as the
     marking's own text, as `aggregatedMarking` is there.
     """
+    explanations: Optional[List[AggregateExplanation]] = None
+    """Decisions that combined the contributing rules' markings, in execution order within
+    each target scheme. In a compiled result, the decisions appear on the compiled
+    result itself.
+    """
     guide_id: Optional[str] = Field(default=None, alias='guideId')
     """The id of the guide evaluated. Absent when the result combines several guides."""
     selected_rules: List[GuideRule] = Field(alias='selectedRules')
@@ -1150,6 +1193,9 @@ class CoverageReport(_WireModel):
     round-trip.
     """
 
+    explanations: Optional[List[AggregateExplanation]] = None
+    """Decisions that produced the children's rollup in `rendered`, in execution order.
+    """
     covered: StrictBool
     """Whether the parent covers the children. True when `missing` and `excess` are both
     empty and no rollup was refused. False otherwise; `missing`, `excess` and `refusals`
@@ -2173,6 +2219,8 @@ class GuideCompiledDetail(_WireModel):
 class GuideCompiledResult(_WireModel):
     """Deterministic guide compilation for one authority basis and unit."""
 
+    explanations: Optional[List[AggregateExplanation]] = None
+    """Decisions that combined the contributing rules' markings, in execution order."""
     assertions: List[Assertion]
     """Effective compiled assertions, listed in print order as a validate result's are.
     """
@@ -2799,7 +2847,7 @@ class ContextDocumentDecisionResult(_WireModel):
 
 
 # Resolve postponed references after every generated declaration exists.
-for _model_name in ['ArtifactReference', 'RuleReference', 'AssertionReference', 'AccessOperand', 'AccessComparisonResult', 'AccessRuleActivation', 'Assertion', 'ValidationError', 'EngineWarning', 'FixConceptReference', 'Fix', 'Change', 'ConceptColor', 'ValidateResult', 'ProcessResult', 'TraceEntry', 'TraceRepair', 'TraceValidationIssue', 'TraceInference', 'ExplanationTrace', 'Suggestion', 'AggregateResult', 'DiffResult', 'ScanMatch', 'ScanLimits', 'UnreadMark', 'ScanResponseBody', 'AccessRuleResult', 'AccessDecision', 'GuideRule', 'GuideScanSpan', 'GuideScanResult', 'GuideBreakdownEntry', 'EvaluationResult', 'CoverageReport', 'ConceptDescription', 'Notice', 'SuggestResult', 'AccessRuleDescription', 'AccessRequirementsDescription', 'ConceptView', 'StructuralViewCategory', 'StructuralView', 'MarkingValidation', 'AuditWhole', 'UnmarkedSpan', 'AuditPart', 'Term', 'ReferenceSurfaceLabel', 'MarkingColorRule', 'SchemeSummary', 'CategoryView', 'FormatView', 'LabelPresetView', 'SchemeScope', 'DocumentAuditReport', 'ContextResolution', 'AssessmentLimitation', 'ContentEvidenceSpan', 'GuideSummary', 'DocumentPassage', 'GuideNomination', 'GuideFindingDetermination', 'ManualGuideSelectionInput', 'ManualGuideSelection', 'GuideDeterminationInput', 'GuideRuleSelection', 'GuideFactReference', 'AssertionSupport', 'GuideBasis', 'RenderedSurface', 'GuideComputedRule', 'GuideCompiledDetail', 'GuideCompiledResult', 'GuideUnitEvaluation', 'GuideContentEvaluation', 'GuideScopeCoverage', 'DocumentGuideAssessment', 'GuideActor', 'GuideDecisionResult', 'GuideDecisionRecord', 'DocumentDecisionResult', 'DocumentResponseCounts', 'DocumentResponseProjection', 'RenderResponse', 'ContextSchemeProcessResult', 'ContextSchemeValidateResult', 'ContextSchemeExplainResult', 'ContextSchemeSuggestResult', 'ContextSchemeSuggestForCategoriesResult', 'ContextSchemeAggregateResult', 'ContextSchemeScanResult', 'ContextSchemeRenderResult', 'ContextSchemeCoverageResult', 'ContextSchemeConceptDescriptionResult', 'ContextSchemeDiffResult', 'ContextSchemeNoticesResult', 'ContextSchemeViewResult', 'ContextGuideScanResult', 'ContextGuideEvaluationResult', 'ContextGuideViewResult', 'ContextAccessDecisionResult', 'ContextAccessRequirementsResult', 'CtxAccessRulesResponseBody', '_HealthResponse', '_CtxListResponseBody', '_CtxVersionsResponseBody', 'ContextComponent', 'ContextSchemeDescriptor', 'ContextDescription', 'ContextCrosswalkTranslationResult', 'CtxCrosswalkDescribeResponseBody', 'ContextDocumentAuditResult', 'ContextDocumentDecisionResult']:
+for _model_name in ['ArtifactReference', 'RuleReference', 'AssertionReference', 'AccessOperand', 'AccessComparisonResult', 'AccessRuleActivation', 'Assertion', 'ValidationError', 'EngineWarning', 'FixConceptReference', 'Fix', 'Change', 'ConceptColor', 'AggregateExplanation', 'ValidateResult', 'ProcessResult', 'TraceEntry', 'TraceRepair', 'TraceValidationIssue', 'TraceInference', 'ExplanationTrace', 'Suggestion', 'AggregateResult', 'DiffResult', 'ScanMatch', 'ScanLimits', 'UnreadMark', 'ScanResponseBody', 'AccessRuleResult', 'AccessDecision', 'GuideRule', 'GuideScanSpan', 'GuideScanResult', 'GuideBreakdownEntry', 'EvaluationResult', 'CoverageReport', 'ConceptDescription', 'Notice', 'SuggestResult', 'AccessRuleDescription', 'AccessRequirementsDescription', 'ConceptView', 'StructuralViewCategory', 'StructuralView', 'MarkingValidation', 'AuditWhole', 'UnmarkedSpan', 'AuditPart', 'Term', 'ReferenceSurfaceLabel', 'MarkingColorRule', 'SchemeSummary', 'CategoryView', 'FormatView', 'LabelPresetView', 'SchemeScope', 'DocumentAuditReport', 'ContextResolution', 'AssessmentLimitation', 'ContentEvidenceSpan', 'GuideSummary', 'DocumentPassage', 'GuideNomination', 'GuideFindingDetermination', 'ManualGuideSelectionInput', 'ManualGuideSelection', 'GuideDeterminationInput', 'GuideRuleSelection', 'GuideFactReference', 'AssertionSupport', 'GuideBasis', 'RenderedSurface', 'GuideComputedRule', 'GuideCompiledDetail', 'GuideCompiledResult', 'GuideUnitEvaluation', 'GuideContentEvaluation', 'GuideScopeCoverage', 'DocumentGuideAssessment', 'GuideActor', 'GuideDecisionResult', 'GuideDecisionRecord', 'DocumentDecisionResult', 'DocumentResponseCounts', 'DocumentResponseProjection', 'RenderResponse', 'ContextSchemeProcessResult', 'ContextSchemeValidateResult', 'ContextSchemeExplainResult', 'ContextSchemeSuggestResult', 'ContextSchemeSuggestForCategoriesResult', 'ContextSchemeAggregateResult', 'ContextSchemeScanResult', 'ContextSchemeRenderResult', 'ContextSchemeCoverageResult', 'ContextSchemeConceptDescriptionResult', 'ContextSchemeDiffResult', 'ContextSchemeNoticesResult', 'ContextSchemeViewResult', 'ContextGuideScanResult', 'ContextGuideEvaluationResult', 'ContextGuideViewResult', 'ContextAccessDecisionResult', 'ContextAccessRequirementsResult', 'CtxAccessRulesResponseBody', '_HealthResponse', '_CtxListResponseBody', '_CtxVersionsResponseBody', 'ContextComponent', 'ContextSchemeDescriptor', 'ContextDescription', 'ContextCrosswalkTranslationResult', 'CtxCrosswalkDescribeResponseBody', 'ContextDocumentAuditResult', 'ContextDocumentDecisionResult']:
     globals()[_model_name].model_rebuild()
 del _model_name
 
@@ -2858,6 +2906,9 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                             'comparisons': {'i': 'AccessComparisonResult'},
                             'rule': 'RuleReference',
                             'modernizedFrom': {'i': 'ConceptModernization'}}},
+ 'AggregateExplanation': {'r': [('operation', False),
+                                ('category', False),
+                                ('reason', False)]},
  'AggregateResult': {'r': [('assertions', False),
                            ('rendered', False),
                            ('valid', False),
@@ -2866,7 +2917,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                            ('appliedFixes', False),
                            ('proposedFixes', False),
                            ('notices', False)],
-                     'p': {'assertions': {'i': 'Assertion'},
+                     'p': {'explanations': {'i': 'AggregateExplanation'},
+                           'assertions': {'i': 'Assertion'},
                            'displayColor': 'ConceptColor',
                            'errors': {'i': 'ValidationError'},
                            'warnings': {'i': 'Warning'},
@@ -2906,7 +2958,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                ('excess', False),
                                ('excessLabels', False),
                                ('rendered', False)],
-                         'p': {'missing': {'i': 'Assertion'},
+                         'p': {'explanations': {'i': 'AggregateExplanation'},
+                               'missing': {'i': 'Assertion'},
                                'excess': {'i': 'Assertion'},
                                'refusals': {'i': 'ValidationError'}}},
  'CompositeEncodingField': {'r': [('name', False), ('type', False)]},
@@ -3259,7 +3312,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                             ('aggregatedMarking', False),
                             ('breakdown', False),
                             ('contributingBreakdown', False)],
-                      'p': {'selectedRules': {'i': 'GuideRule'},
+                      'p': {'explanations': {'i': 'AggregateExplanation'},
+                            'selectedRules': {'i': 'GuideRule'},
                             'activeComputedRules': {'i': 'GuideRule'},
                             'breakdown': {'i': 'GuideBreakdownEntry'},
                             'contributingBreakdown': {'i': 'GuideBreakdownEntry'}}},
@@ -3271,7 +3325,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                             ('inferences', False),
                             ('finalAssertions', False),
                             ('rendered', False)],
-                      'p': {'entries': {'i': 'TraceEntry'},
+                      'p': {'explanations': {'i': 'AggregateExplanation'},
+                            'entries': {'i': 'TraceEntry'},
                             'repairs': {'i': 'TraceRepair'},
                             'validationErrors': {'i': 'TraceValidationIssue'},
                             'inferences': {'i': 'TraceInference'},
@@ -3321,7 +3376,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                ('computedRules', False),
                                ('overriddenRules', False),
                                ('supportIds', False)],
-                         'p': {'assertions': {'i': 'Assertion'},
+                         'p': {'explanations': {'i': 'AggregateExplanation'},
+                               'assertions': {'i': 'Assertion'},
                                'errors': {'i': 'ValidationError'},
                                'warnings': {'i': 'Warning'},
                                'surfaces': {'i': 'RenderedSurface'},
@@ -3548,7 +3604,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                          ('renders', False),
                          ('valid', False),
                          ('warnings', False)],
-                   'p': {'assertions': {'i': 'Assertion'},
+                   'p': {'explanations': {'i': 'AggregateExplanation'},
+                         'assertions': {'i': 'Assertion'},
                          'errors': {'i': 'ValidationError'},
                          'warnings': {'i': 'Warning'},
                          'appliedFixes': {'i': 'Change'},
@@ -3713,7 +3770,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                           ('rendered', False),
                           ('assessment', False),
                           ('notices', False)],
-                    'p': {'assertions': {'i': 'Assertion'},
+                    'p': {'explanations': {'i': 'AggregateExplanation'},
+                          'assertions': {'i': 'Assertion'},
                           'errors': {'i': 'ValidationError'},
                           'warnings': {'i': 'Warning'},
                           'appliedFixes': {'i': 'Change'},
@@ -3756,6 +3814,7 @@ _MODEL_SHAPES: Dict[str, str] = {
     'Fix': 'Fix',
     'Change': 'Change',
     'ConceptColor': 'ConceptColor',
+    'AggregateExplanation': 'AggregateExplanation',
     'ValidateResult': 'ValidateResult',
     'ProcessResult': 'ProcessResult',
     'TraceEntry': 'TraceEntry',

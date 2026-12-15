@@ -36,6 +36,7 @@ from .context import (
 from .models import (
     AccessDecision,
     AccessRuleResult,
+    AggregateExplanation,
     AggregateResult,
     Assertion,
     ConceptColor,
@@ -181,6 +182,7 @@ __all__ = [
     "CtxCrosswalk",
     "AccessDecision",
     "AccessRuleResult",
+    "AggregateExplanation",
     "AggregateResult",
     "Assertion",
     "ConceptColor",
