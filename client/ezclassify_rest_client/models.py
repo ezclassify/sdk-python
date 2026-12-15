@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@b6cd65d4b72b7bf93da1c241a6cdd334964ab86eb84c0bde65d650a216337ea7. DO NOT EDIT.
+# Code generated from vendored contracts@90c35a40f8260bf1f10099680982cde92ea4e46e58a738fa2b2b116ad176c894. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -1520,9 +1520,27 @@ class MarkingValidation(_WireModel):
     `RenderConfigDoc.surfaces` states for an unnamed output selects.
     """
 
+class DocumentWholeSurface(_WireModel):
+    """One surface of a whole marking at its original position in the document."""
+
+    surface: str
+    """Scheme surface id."""
+    marking: str
+    """Text of this surface as written."""
+    start: int
+    """Zero-based inclusive UTF-8 byte offset."""
+    end: int
+    """Zero-based exclusive UTF-8 byte offset."""
+    offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
+    """Offset encoding of the accepted document."""
+
 class AuditWhole(_WireModel):
     """One authored document-wide marking occurrence."""
 
+    surfaces: Optional[List[DocumentWholeSurface]] = None
+    """Separately located surfaces associated with this occurrence. Each has its own byte
+    range in the original document. Omitted when empty.
+    """
     marking: str
     """The whole marking as the document writes it."""
     start: int
@@ -1714,7 +1732,7 @@ class CategoryView(_WireModel):
     label: str
     """Resolved human-readable label (always a plain string)."""
     required: Optional[StrictBool] = None
-    """Whether at least one concept is required for a valid marking."""
+    """Whether this category requires a concept on its own validation surface."""
     single: Optional[StrictBool] = None
     """Whether only one concept can be selected in this category."""
     rollup: Any
@@ -1885,7 +1903,8 @@ class DocumentAuditReport(_WireModel):
     marking_requirements: Dict[str, Any] = Field(alias='markingRequirements')
     """Evaluated canonical marking requirements, independent of discovered evidence."""
     whole: Optional[str]
-    """First authored document-wide marking, or null when absent."""
+    """First authored whole with its associated surfaces combined, or null when absent.
+    """
     wholes: List[AuditWhole]
     """Every authored document-wide marking occurrence."""
     whole_validation: Optional[MarkingValidation] = Field(alias='wholeValidation')
@@ -2847,7 +2866,7 @@ class ContextDocumentDecisionResult(_WireModel):
 
 
 # Resolve postponed references after every generated declaration exists.
-for _model_name in ['ArtifactReference', 'RuleReference', 'AssertionReference', 'AccessOperand', 'AccessComparisonResult', 'AccessRuleActivation', 'Assertion', 'ValidationError', 'EngineWarning', 'FixConceptReference', 'Fix', 'Change', 'ConceptColor', 'AggregateExplanation', 'ValidateResult', 'ProcessResult', 'TraceEntry', 'TraceRepair', 'TraceValidationIssue', 'TraceInference', 'ExplanationTrace', 'Suggestion', 'AggregateResult', 'DiffResult', 'ScanMatch', 'ScanLimits', 'UnreadMark', 'ScanResponseBody', 'AccessRuleResult', 'AccessDecision', 'GuideRule', 'GuideScanSpan', 'GuideScanResult', 'GuideBreakdownEntry', 'EvaluationResult', 'CoverageReport', 'ConceptDescription', 'Notice', 'SuggestResult', 'AccessRuleDescription', 'AccessRequirementsDescription', 'ConceptView', 'StructuralViewCategory', 'StructuralView', 'MarkingValidation', 'AuditWhole', 'UnmarkedSpan', 'AuditPart', 'Term', 'ReferenceSurfaceLabel', 'MarkingColorRule', 'SchemeSummary', 'CategoryView', 'FormatView', 'LabelPresetView', 'SchemeScope', 'DocumentAuditReport', 'ContextResolution', 'AssessmentLimitation', 'ContentEvidenceSpan', 'GuideSummary', 'DocumentPassage', 'GuideNomination', 'GuideFindingDetermination', 'ManualGuideSelectionInput', 'ManualGuideSelection', 'GuideDeterminationInput', 'GuideRuleSelection', 'GuideFactReference', 'AssertionSupport', 'GuideBasis', 'RenderedSurface', 'GuideComputedRule', 'GuideCompiledDetail', 'GuideCompiledResult', 'GuideUnitEvaluation', 'GuideContentEvaluation', 'GuideScopeCoverage', 'DocumentGuideAssessment', 'GuideActor', 'GuideDecisionResult', 'GuideDecisionRecord', 'DocumentDecisionResult', 'DocumentResponseCounts', 'DocumentResponseProjection', 'RenderResponse', 'ContextSchemeProcessResult', 'ContextSchemeValidateResult', 'ContextSchemeExplainResult', 'ContextSchemeSuggestResult', 'ContextSchemeSuggestForCategoriesResult', 'ContextSchemeAggregateResult', 'ContextSchemeScanResult', 'ContextSchemeRenderResult', 'ContextSchemeCoverageResult', 'ContextSchemeConceptDescriptionResult', 'ContextSchemeDiffResult', 'ContextSchemeNoticesResult', 'ContextSchemeViewResult', 'ContextGuideScanResult', 'ContextGuideEvaluationResult', 'ContextGuideViewResult', 'ContextAccessDecisionResult', 'ContextAccessRequirementsResult', 'CtxAccessRulesResponseBody', '_HealthResponse', '_CtxListResponseBody', '_CtxVersionsResponseBody', 'ContextComponent', 'ContextSchemeDescriptor', 'ContextDescription', 'ContextCrosswalkTranslationResult', 'CtxCrosswalkDescribeResponseBody', 'ContextDocumentAuditResult', 'ContextDocumentDecisionResult']:
+for _model_name in ['ArtifactReference', 'RuleReference', 'AssertionReference', 'AccessOperand', 'AccessComparisonResult', 'AccessRuleActivation', 'Assertion', 'ValidationError', 'EngineWarning', 'FixConceptReference', 'Fix', 'Change', 'ConceptColor', 'AggregateExplanation', 'ValidateResult', 'ProcessResult', 'TraceEntry', 'TraceRepair', 'TraceValidationIssue', 'TraceInference', 'ExplanationTrace', 'Suggestion', 'AggregateResult', 'DiffResult', 'ScanMatch', 'ScanLimits', 'UnreadMark', 'ScanResponseBody', 'AccessRuleResult', 'AccessDecision', 'GuideRule', 'GuideScanSpan', 'GuideScanResult', 'GuideBreakdownEntry', 'EvaluationResult', 'CoverageReport', 'ConceptDescription', 'Notice', 'SuggestResult', 'AccessRuleDescription', 'AccessRequirementsDescription', 'ConceptView', 'StructuralViewCategory', 'StructuralView', 'MarkingValidation', 'DocumentWholeSurface', 'AuditWhole', 'UnmarkedSpan', 'AuditPart', 'Term', 'ReferenceSurfaceLabel', 'MarkingColorRule', 'SchemeSummary', 'CategoryView', 'FormatView', 'LabelPresetView', 'SchemeScope', 'DocumentAuditReport', 'ContextResolution', 'AssessmentLimitation', 'ContentEvidenceSpan', 'GuideSummary', 'DocumentPassage', 'GuideNomination', 'GuideFindingDetermination', 'ManualGuideSelectionInput', 'ManualGuideSelection', 'GuideDeterminationInput', 'GuideRuleSelection', 'GuideFactReference', 'AssertionSupport', 'GuideBasis', 'RenderedSurface', 'GuideComputedRule', 'GuideCompiledDetail', 'GuideCompiledResult', 'GuideUnitEvaluation', 'GuideContentEvaluation', 'GuideScopeCoverage', 'DocumentGuideAssessment', 'GuideActor', 'GuideDecisionResult', 'GuideDecisionRecord', 'DocumentDecisionResult', 'DocumentResponseCounts', 'DocumentResponseProjection', 'RenderResponse', 'ContextSchemeProcessResult', 'ContextSchemeValidateResult', 'ContextSchemeExplainResult', 'ContextSchemeSuggestResult', 'ContextSchemeSuggestForCategoriesResult', 'ContextSchemeAggregateResult', 'ContextSchemeScanResult', 'ContextSchemeRenderResult', 'ContextSchemeCoverageResult', 'ContextSchemeConceptDescriptionResult', 'ContextSchemeDiffResult', 'ContextSchemeNoticesResult', 'ContextSchemeViewResult', 'ContextGuideScanResult', 'ContextGuideEvaluationResult', 'ContextGuideViewResult', 'ContextAccessDecisionResult', 'ContextAccessRequirementsResult', 'CtxAccessRulesResponseBody', '_HealthResponse', '_CtxListResponseBody', '_CtxVersionsResponseBody', 'ContextComponent', 'ContextSchemeDescriptor', 'ContextDescription', 'ContextCrosswalkTranslationResult', 'CtxCrosswalkDescribeResponseBody', 'ContextDocumentAuditResult', 'ContextDocumentDecisionResult']:
     globals()[_model_name].model_rebuild()
 del _model_name
 
@@ -3304,7 +3323,13 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
  'DocumentWholeOccurrence': {'r': [('marking', False),
                                    ('start', False),
                                    ('end', False),
-                                   ('offsetEncoding', False)]},
+                                   ('offsetEncoding', False)],
+                             'p': {'surfaces': {'i': 'DocumentWholeSurface'}}},
+ 'DocumentWholeSurface': {'r': [('surface', False),
+                                ('marking', False),
+                                ('start', False),
+                                ('end', False),
+                                ('offsetEncoding', False)]},
  'EmbeddedMarkingStyle': {'r': [('pattern', False), ('template', False)]},
  'EvaluationResult': {'r': [('selectedRules', False),
                             ('activeComputedRules', False),
@@ -3845,6 +3870,7 @@ _MODEL_SHAPES: Dict[str, str] = {
     'ConceptView': 'ConceptView',
     'StructuralView': 'SchemeViewResponse',
     'MarkingValidation': 'MarkingValidation',
+    'DocumentWholeSurface': 'DocumentWholeSurface',
     'UnmarkedSpan': 'DocumentUnmarkedSpan',
     'Term': 'Term',
     'ReferenceSurfaceLabel': 'ReferenceSurfaceLabel',
