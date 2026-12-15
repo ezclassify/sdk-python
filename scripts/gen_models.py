@@ -46,6 +46,7 @@ MODEL_ORDER = [
     "Fix",
     "Change",
     "ConceptColor",
+    "AggregateExplanation",
     "ValidateResult",
     "ProcessResult",
     "TraceEntry",
