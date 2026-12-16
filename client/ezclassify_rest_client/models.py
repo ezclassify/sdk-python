@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@90c35a40f8260bf1f10099680982cde92ea4e46e58a738fa2b2b116ad176c894. DO NOT EDIT.
+# Code generated from vendored contracts@b439b9b79416610166ceff89e2dd68e2422f28b09fd43f48ab8af6c2877e2d08. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -521,6 +521,10 @@ class ProcessResult(ValidateResult):
     explain answers, from the same request.
     """
 
+    condition_results: Optional[List[Optional[StrictBool]]] = Field(default=None, alias='conditionResults')
+    """Results in evaluateConditions order. Null means the available evidence cannot settle
+    the condition.
+    """
     proposed_fixes: List[Fix] = Field(alias='proposedFixes')
     """The ways to make the resulting value valid, computed from that value after applied
     changes, each a whole marking the engine has read back and found valid before

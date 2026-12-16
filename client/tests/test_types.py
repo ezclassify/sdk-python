@@ -393,6 +393,7 @@ class TestProcessResult:
         assert set(ProcessResult.model_fields) - set(ValidateResult.model_fields) == {
             "proposed_fixes",
             "renders",
+            "condition_results",
             "suggestions_for",
         }
 

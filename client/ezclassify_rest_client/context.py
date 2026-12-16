@@ -775,6 +775,7 @@ class CtxScheme:
         parts: List[str] | None = None,
         outputs: List[str] | None = None,
         suggest_for: List[str] | None = None,
+        evaluate_conditions: List[str] | None = None,
     ) -> ContextSchemeProcessResult:
         """Process a marking for someone writing it: the author's call.
 
@@ -835,6 +836,7 @@ class CtxScheme:
                 declares surfaces, a format id otherwise. Omitted or empty,
                 ``renders`` is empty. An output the scheme does not declare is
                 refused.
+            evaluate_conditions: Named conditions to evaluate in request order.
             suggest_for: Category ids to answer picker options for, against
                 the settled facts, in ``suggestions_for``. Omitted, nothing is
                 suggested and ``suggestions_for`` is ``None``. A category the
@@ -849,6 +851,7 @@ class CtxScheme:
         _put_value_if_set(body, "parts", parts)
         _put_value_if_set(body, "outputs", outputs)
         _put_value_if_set(body, "suggestFor", suggest_for)
+        _put_value_if_set(body, "evaluateConditions", evaluate_conditions)
         return self._post("scheme/process", body, ContextSchemeProcessResult)
 
     # The two spellings of validate, so a type checker refuses a call that
