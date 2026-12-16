@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@90c35a40f8260bf1f10099680982cde92ea4e46e58a738fa2b2b116ad176c894. DO NOT EDIT.
+# Code generated from vendored contracts@d1ffd7359d8eaf4439a8a9133d355f0225243123a30b7f34e78bb27719bb6b09. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -212,8 +212,9 @@ class ValidationError(_WireModel):
     naming a different concept would point the author away from a word they spelled
     right.
 
-    It is not a fix: nothing here has been proven to make the marking valid, and the
-    result's fix paths do not depend on it.
+    A hint alone cannot authorize an edit. Only proposedFixes supplies verified
+    replacements. A missing separator can produce a verified correction without a
+    single-concept spelling hint.
     """
     message: str
     """What is wrong, in words a person can act on."""
@@ -282,7 +283,7 @@ class Fix(_WireModel):
     """
 
     adds: List[FixConceptReference]
-    """Concepts this fix adds because an error requires them."""
+    """Concepts introduced by the correction."""
     keeps: List[FixConceptReference]
     """Concepts of the author's marking this fix keeps."""
     message: str
@@ -290,12 +291,8 @@ class Fix(_WireModel):
     removes: List[FixConceptReference]
     """Concepts of the author's marking this fix removes because an error names them."""
     rendered: str
-    """The valid marking this fix produces, in the result's output format.
-
-    It is written exactly as the result's own `rendered` is, so the two can be shown
-    side by side. On an in-process engine with an `afterRender` plugin, that includes
-    the plugin; the proof reads back the engine's own writing from before the plugin
-    ran, so the plugin never decides which fixes are offered.
+    """The complete corrected marking, verified by reading it back. For a wrapped scan
+    occurrence this replaces the inner text only.
     """
 
 class Change(_WireModel):
@@ -521,6 +518,10 @@ class ProcessResult(ValidateResult):
     explain answers, from the same request.
     """
 
+    condition_results: Optional[List[Optional[StrictBool]]] = Field(default=None, alias='conditionResults')
+    """Results in evaluateConditions order. Null means the available evidence cannot settle
+    the condition.
+    """
     proposed_fixes: List[Fix] = Field(alias='proposedFixes')
     """The ways to make the resulting value valid, computed from that value after applied
     changes, each a whole marking the engine has read back and found valid before
@@ -806,10 +807,16 @@ class ScanMatch(_WireModel):
     """
     marking: str
     """The matched marking string (as found in the document)"""
+    proposed_fixes: Optional[List[Fix]] = Field(default=None, alias='proposedFixes')
+    """A verified correction to a spelling or a missing separator for this occurrence, when
+    available. The original text, validation and offsets still describe the input. For a
+    wrapped mark, the replacement applies to its inner text.
+    """
     result: ValidateResult
     """What validate answers for this marking, read where it was found and in the role
-    `role` names. A scan reads documents; it does not author them, so it carries no fix
-    paths. A caller that wants to correct one region processes that region.
+    `role` names. A single value occupying the entire input can be reported as an
+    invalid whole when it has a verified correction. A line within a longer document
+    needs independent evidence of a marking.
     """
     role: Union[Literal['whole', 'part'], str]
     """Scheme-resolved structural role of this marking: `'whole'` (a document-wide marking:
@@ -872,11 +879,11 @@ class ScanLimits(_WireModel):
 class UnreadMark(_WireModel):
     """A wrapped mark a scan found but could not read.
 
-    The text matched the scheme's `embeddedMarking` pattern, which is how a part marking
-    is written, but recognition read no marking in it, and it has no entry in
-    `ScanOutcome.results`. Text that looks like a marking and carries none is reported
-    rather than dropped, so a reader can see it and correct it. `start`/`end` are
-    offsets in UTF-16 code units in the input text, as on `ScanResult`.
+    The scheme's embedded pattern located this text. The part reader found evidence of
+    an attempted marking, such as a partial read or a suggested correction, but the scan
+    could not return a marking in `ScanOutcome.results`. A wrapper or its position alone
+    supplies no such evidence. `start`/`end` are offsets in UTF-16 code units in the
+    input text, as on `ScanResult`.
     """
 
     text: str
@@ -888,6 +895,10 @@ class UnreadMark(_WireModel):
     inner: str
     """The text inside the wrapper: the capture group of the scheme's `embeddedMarking`
     pattern.
+    """
+    proposed_fixes: Optional[List[Fix]] = Field(default=None, alias='proposedFixes')
+    """A verified correction to a spelling or a missing separator in the inner marking,
+    when available. Preserve the scheme's wrapper. The attempted marking remains unread.
     """
     leading: StrictBool
     """Whether the mark stands where a part mark goes: at the start of its paragraph. Both
@@ -927,9 +938,8 @@ class ScanResponseBody(_WireModel):
     results: List[ScanMatch]
     """The markings the scan found, in document order."""
     unread: List[UnreadMark]
-    """The wrapped marks the scan found but could not read, in document order. Empty when
-    every wrapped mark it reached was read. Text past where the scan stopped was never
-    offered to recognition, so none of it is listed.
+    """Failed part marking reads with recognition evidence, in document order. Delimiters
+    alone do not qualify. Text beyond a stopped scan is absent.
     """
     limits: ScanLimits
     """How far the scan got, and what stopped it."""
@@ -3719,7 +3729,7 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                       ('type', False),
                       ('wrapped', False),
                       ('role', False)],
-                'p': {'result': 'ValidateResult'}},
+                'p': {'result': 'ValidateResult', 'proposedFixes': {'i': 'Fix'}}},
  'SchemeScope': {'r': [('id', False), ('label', False)]},
  'SchemeSummary': {'r': [('id', False),
                          ('version', False),
@@ -3769,7 +3779,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                       ('start', False),
                       ('end', False),
                       ('inner', False),
-                      ('leading', False)]},
+                      ('leading', False)],
+                'p': {'proposedFixes': {'i': 'Fix'}}},
  'UnrepresentableFact': {'r': [('conceptId', False), ('reason', False)]},
  'UnrepresentableOutput': {'r': [('output', False), ('reason', False)]},
  'UnrepresentableValue': {'u': [{'k': 'object',
