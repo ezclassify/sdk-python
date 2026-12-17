@@ -385,6 +385,7 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
             context=_PART_OF,
             parts=["A"],
             outputs=["marking/banner", "marking/portion"],
+            evaluate_conditions=["when-restricted"],
             suggest_for=["level"],
         ),
     ),

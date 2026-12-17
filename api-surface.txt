@@ -84,7 +84,7 @@ module ezclassify_rest_client.context
     def formats(self) -> List[FormatView]
     def label_presets(self) -> List[LabelPresetView]
     def notices(self, assertions: List[Assertion]) -> ContextSchemeNoticesResult
-    def process(self, marking: str, *, output_format: str | None = None, surface: str | None = None, input_format: str | None = None, assertions: List[Assertion] | None = None, context: Dict[str, Any] | None = None, parts: List[str] | None = None, outputs: List[str] | None = None, suggest_for: List[str] | None = None) -> ContextSchemeProcessResult
+    def process(self, marking: str, *, output_format: str | None = None, surface: str | None = None, input_format: str | None = None, assertions: List[Assertion] | None = None, context: Dict[str, Any] | None = None, parts: List[str] | None = None, outputs: List[str] | None = None, suggest_for: List[str] | None = None, evaluate_conditions: List[str] | None = None) -> ContextSchemeProcessResult
     def render(self, assertions: List[Assertion], *, output_format: str | None = None, preservation: Literal["projection", "full"] | None = None) -> ContextSchemeRenderResult
     def scan(self, text: str, *, output_format: str | None = None, input_format: str | None = None) -> ContextSchemeScanResult
     def scopes(self) -> List[SchemeScope]
@@ -972,6 +972,7 @@ module ezclassify_rest_client.models
     type: Union[Literal['warning', 'admonition'], str]
     views: Optional[Dict[str, str]] = None
   class ProcessResult(ValidateResult)
+    condition_results: Optional[List[Optional[StrictBool]]] = Field(default=None, alias='conditionResults')
     proposed_fixes: List[Fix] = Field(alias='proposedFixes')
     renders: Dict[str, Dict[str, Any]]
     suggestions_for: Optional[Dict[str, SuggestResult]] = Field(default=None, alias='suggestionsFor')
@@ -1017,6 +1018,7 @@ module ezclassify_rest_client.models
     inner: Optional[str] = None
     marking: str
     model_config = ConfigDict(populate_by_name=True)
+    proposed_fixes: Optional[List[Fix]] = Field(default=None, alias='proposedFixes')
     result: ValidateResult
     role: Union[Literal['whole', 'part'], str]
     start: int
@@ -1158,6 +1160,7 @@ module ezclassify_rest_client.models
     inner: str
     leading: StrictBool
     model_config = ConfigDict(populate_by_name=True)
+    proposed_fixes: Optional[List[Fix]] = Field(default=None, alias='proposedFixes')
     start: int
     text: str
   class ValidateResult(_WireModel)
