@@ -1018,6 +1018,7 @@ module ezclassify_rest_client.models
     inner: Optional[str] = None
     marking: str
     model_config = ConfigDict(populate_by_name=True)
+    proposed_fixes: Optional[List[Fix]] = Field(default=None, alias='proposedFixes')
     result: ValidateResult
     role: Union[Literal['whole', 'part'], str]
     start: int
@@ -1159,6 +1160,7 @@ module ezclassify_rest_client.models
     inner: str
     leading: StrictBool
     model_config = ConfigDict(populate_by_name=True)
+    proposed_fixes: Optional[List[Fix]] = Field(default=None, alias='proposedFixes')
     start: int
     text: str
   class ValidateResult(_WireModel)
