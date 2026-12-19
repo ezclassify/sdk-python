@@ -15,11 +15,11 @@
       "binary": "node",
       "script": "scripts/gen.mjs",
       "version": "node",
-      "sha256": "6b589dbb73b89212baff1d7d134960396c9c27862dfec6badd0fa73ef75dae22",
+      "sha256": "14507878e088108ad547b8d3084e140bfe94a2484001570c46ca0dc2b51a50a0",
       "additionalInputs": [
         {
           "path": "scripts/gen_models.py",
-          "sha256": "7868db80794622b71a86ef194c8e6e764a101183ce4e153178cefd03285ca645"
+          "sha256": "25ae7a76005298c037de6582ef33f136c609c94645dd1f624ddd54d74a50c74d"
         },
         {
           "path": "tools/requirements-regen.txt",
