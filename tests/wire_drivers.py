@@ -168,6 +168,8 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
             output_format=_optional_text(body, "outputFormat"),
             surface=_optional_text(body, "surface"),
             input_format=_optional_text(body, "inputFormat"),
+            assertions=_facts(body["assertions"]) if "assertions" in body else None,
+            parts=_strings(body, "parts"),
             outputs=_strings(body, "outputs"),
             suggest_for=_strings(body, "suggestFor"),
         )
@@ -224,7 +226,13 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
     if op == "scheme/notices":
         return s.notices(_facts(body["assertions"]))
     if op == "scheme/scan":
-        return s.scan(_text(body, "text"))
+        document = body.get("document", {})
+        assert isinstance(document, dict)
+        return s.scan(
+            _text(body, "text"),
+            whole=_optional_text(document, "whole"),
+            parts=_strings(document, "parts"),
+        )
     if op == "scheme/aggregate":
         if "assertionSets" in body:
             sets = body["assertionSets"]
