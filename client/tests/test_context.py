@@ -264,7 +264,6 @@ def _guide_rule_view(rule_id: str) -> dict:
         "name": rule_id,
         "outcomeText": "",
         "isComputed": False,
-        "keywords": [],
         "matcherLabels": [],
         "dependsOn": [],
         "dependsOnNames": [],
@@ -1632,7 +1631,7 @@ class TestScheme:
 
     @respx.mock
     def test_scan(self):
-        respx.post(_ctx_url("scheme/scan")).mock(
+        route = respx.post(_ctx_url("scheme/scan")).mock(
             return_value=httpx.Response(
                 200,
                 json=_envelope(
@@ -1657,6 +1656,7 @@ class TestScheme:
                             }
                         ],
                         "unread": [],
+                        "unmarked": [{"start": 0, "end": 4}],
                         "limits": {"status": "complete", "regionsFound": 1},
                     }
                 ),
@@ -1664,6 +1664,8 @@ class TestScheme:
             )
         )
         result = _connect().scheme.scan("doc H")
+        # Without the rest of the document, the text is the whole document.
+        assert "document" not in json.loads(route.calls.last.request.content)
         assert (
             isinstance(result, ContextSchemeScanResult)
             and len(result.result.results) == 1
@@ -1679,6 +1681,31 @@ class TestScheme:
         assert match.result.recognition is not None
         assert match.result.recognition["inputFormat"] == match.type
         assert not hasattr(match.result, "proposed_fixes")
+        assert [(s.start, s.end) for s in result.result.unmarked] == [(0, 4)]
+
+    @respx.mock
+    def test_scan_sends_the_markings_the_rest_of_the_document_carries(self):
+        route = respx.post(_ctx_url("scheme/scan")).mock(
+            return_value=httpx.Response(
+                200,
+                json=_envelope(
+                    {
+                        "results": [],
+                        "unread": [],
+                        "unmarked": [],
+                        "limits": {"status": "complete", "regionsFound": 0},
+                    }
+                ),
+                headers=_HDR,
+            )
+        )
+        _connect().scheme.scan("field text", whole="H", parts=["L"])
+        body = json.loads(route.calls.last.request.content)
+        assert body["document"] == {"whole": "H", "parts": ["L"]}
+        # An empty parts list is a real answer: the document holds none.
+        _connect().scheme.scan("field text", parts=[])
+        body = json.loads(route.calls.last.request.content)
+        assert body["document"] == {"parts": []}
 
     @respx.mock
     def test_render_returns_named_envelope(self):
@@ -2032,6 +2059,7 @@ _SUMMARY_BODY = {
     "description": "d",
     "roleAware": False,
     "hasParts": True,
+    "hasWholeCategoryRequirements": False,
     "referenceSurfaceLabel": {"singular": "Handbook", "plural": "Handbooks"},
     # `embeddedMarking` is omitted, which is how the contract says a scheme
     # declares that inline marking is off.
@@ -2060,6 +2088,7 @@ class TestSchemeResources:
                     "description": "d",
                     "roleAware": False,
                     "hasParts": True,
+                    "hasWholeCategoryRequirements": True,
                     "referenceSurfaceLabel": {
                         "singular": "Handbook",
                         "plural": "Handbooks",
@@ -2081,6 +2110,7 @@ class TestSchemeResources:
         # Flat, not enveloped: no "result" wrapper to unwrap.
         assert summary.id == "levels"
         assert summary.has_parts is True
+        assert summary.has_whole_category_requirements is True
         assert summary.default_render_format == "banner"
         assert summary.default_part_render_format == "portion"
         assert summary.default_whole_render_format == "banner"
@@ -2583,7 +2613,6 @@ class TestGuide:
                             "rule": {
                                 "id": "r1",
                                 "name": "Rule",
-                                "keywords": ["secret"],
                                 "outcome": {"rendered": "H"},
                             },
                             "matchedKeywords": ["secret"],

@@ -589,12 +589,11 @@ class TestGuideModels:
             {
                 "id": "r1",
                 "name": "Rule 1",
-                "keywords": ["foo"],
                 "outcome": {"rendered": "HIGH"},
             }
         )
         assert r.id == "r1"
-        assert r.keywords == ["foo"]
+        assert r.outcome == {"rendered": "HIGH"}
 
     def test_guide_rule_rejects_missing_required_shape(self):
         with pytest.raises(PydanticValidationError):
@@ -612,7 +611,6 @@ class TestGuideModels:
                 "rule": {
                     "id": "pii-rule",
                     "name": "Contains PII",
-                    "keywords": ["name"],
                     "outcome": {"rendered": "HIGH"},
                 },
                 "spans": [{"keyword": "name", "start": 0, "end": 4}],
@@ -630,7 +628,6 @@ class TestGuideModels:
                     "rule": {
                         "id": "r1",
                         "name": "Rule",
-                        "keywords": [],
                         "outcome": {"rendered": "HIGH"},
                     },
                     "spans": [],
@@ -643,9 +640,7 @@ class TestGuideModels:
             {
                 "guideId": "pii-guide",
                 "aggregatedMarking": "HIGH",
-                "selectedRules": [
-                    {"id": "r1", "name": "R1", "keywords": [], "outcome": {}}
-                ],
+                "selectedRules": [{"id": "r1", "name": "R1", "outcome": {}}],
                 "activeComputedRules": [],
                 "effectiveMarkings": ["HIGH"],
                 "breakdown": [],

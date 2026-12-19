@@ -60,6 +60,7 @@ MODEL_ORDER = [
     "ScanMatch",
     "ScanLimits",
     "UnreadMark",
+    "ScanUnmarkedSpan",
     "ScanResponseBody",
     "AccessRuleResult",
     "AccessDecision",
@@ -84,7 +85,6 @@ MODEL_ORDER = [
     "AuditPart",
     "Term",
     "ReferenceSurfaceLabel",
-    "MarkingColorRule",
     "SchemeSummary",
     "CategoryView",
     "FormatView",
@@ -206,7 +206,6 @@ BASE_MODELS = {
 DEFAULTS: dict[tuple[str, str], str] = {
     ("Assertion", "confidence"): "Confidence.certain",
     ("Assertion", "source"): '"parse"',
-    ("GuideRule", "keywords"): "factory",
     # The wire omits a collection the Context does not declare. "No guide" and
     # "no crosswalk" are answers callers act on, so they decode as empty.
     ("ContextDescription", "guides"): "factory",
@@ -290,9 +289,7 @@ class EnumOverride(NamedTuple):
 # authoring types while the surrounding wire model remains generated.
 TYPE_OVERRIDES: dict[tuple[str, str], str | EnumOverride] = {
     ("Assertion", "confidence"): EnumOverride("Confidence"),
-    ("GuideRule", "match"): "Optional[List[Dict[str, Any]]]",
     ("GuideRule", "outcome"): "Dict[str, Any]",
-    ("GuideRule", "when"): "Optional[Union[str, List[str], Dict[str, Any]]]",
     ("GuideBreakdownEntry", "outcome"): "Dict[str, Any]",
     ("StructuralView", "categories"): "List[StructuralViewCategory]",
     # One model serves scheme views, whose entries are concepts, and guide
@@ -305,10 +302,7 @@ TYPE_OVERRIDES: dict[tuple[str, str], str | EnumOverride] = {
     # open maps and the recursive match DSL stay dictionaries rather than
     # exporting dozens of incidental authoring types.
     #
-    # `rollup` and `sort` are authoring declarations with several shapes, and
-    # `when` is the same recursive condition DSL already carried opaquely on
-    # GuideRule.
-    ("MarkingColorRule", "when"): "Optional[Union[str, List[str], Dict[str, Any]]]",
+    # `rollup` and `sort` are authoring declarations with several shapes.
     ("CategoryView", "rollup"): "Any",
     ("CategoryView", "sort"): "Optional[Union[str, List[str]]]",
     ("FormatView", "mode"): EnumOverride("Literal['inline', 'block']"),

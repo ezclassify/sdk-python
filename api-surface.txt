@@ -10,7 +10,7 @@
 package ezclassify-rest-client (client/ezclassify_rest_client)
 
 module ezclassify_rest_client
-  __all__ = [AccessComparisonResult, AccessDecision, AccessOperand, AccessRequirementsDescription, AccessRuleActivation, AccessRuleDescription, AccessRuleResult, AggregateExplanation, AggregateResult, ArtifactReference, Assertion, AssertionReference, AssertionSupport, AssessmentLimitation, AuditPart, AuditWhole, BodyLimitError, CategoryView, Change, ConceptColor, ConceptDescription, ConceptView, Confidence, ContentEvidenceSpan, ContextAccessDecisionResult, ContextAccessRequirementsResult, ContextComponent, ContextCrosswalkTranslationResult, ContextDescription, ContextDocumentAuditResult, ContextDocumentDecisionResult, ContextGuideEvaluationResult, ContextGuideScanResult, ContextGuideViewResult, ContextResolution, ContextSchemeAggregateResult, ContextSchemeConceptDescriptionResult, ContextSchemeCoverageResult, ContextSchemeDescriptor, ContextSchemeDiffResult, ContextSchemeExplainResult, ContextSchemeNoticesResult, ContextSchemeProcessResult, ContextSchemeRenderResult, ContextSchemeScanResult, ContextSchemeSuggestForCategoriesResult, ContextSchemeSuggestResult, ContextSchemeValidateResult, ContextSchemeViewResult, CoverageReport, CtxAccess, CtxAccessRulesResponseBody, CtxCrosswalk, CtxCrosswalkDescribeResponseBody, CtxDocument, CtxGuide, CtxScheme, CtxSchemes, DiffResult, DocumentAuditReport, DocumentDecisionResult, DocumentGuideAssessment, DocumentPassage, DocumentResponseCounts, DocumentResponseProjection, DocumentWholeSurface, EngineWarning, EvaluationResult, ExplanationTrace, EzClassifyClient, EzClassifyClientError, EzClassifyContext, Fix, FixConceptReference, FormatView, GuideActor, GuideBasis, GuideBreakdownEntry, GuideCompiledDetail, GuideCompiledResult, GuideComputedRule, GuideContentEvaluation, GuideDecisionRecord, GuideDecisionResult, GuideDeterminationInput, GuideFactReference, GuideFindingDetermination, GuideNomination, GuideNotFoundError, GuideRule, GuideRuleSelection, GuideScanResult, GuideScanSpan, GuideScopeCoverage, GuideSummary, GuideUnitEvaluation, InvalidInputError, LabelPresetView, MalformedResponseError, ManualGuideSelection, ManualGuideSelectionInput, MarkingColorRule, MarkingValidation, Notice, PingResult, ProcessResult, ReferenceSurfaceLabel, RenderResponse, RenderedSurface, RequestTimeoutError, RestClientCredentials, RuleReference, ScanLimits, ScanMatch, ScanResponseBody, SchemeScope, SchemeSummary, ServerTimeoutError, ServiceUnavailableError, StructuralView, StructuralViewCategory, SuggestResult, Suggestion, Term, TraceEntry, TraceInference, TraceRepair, TraceValidationIssue, UnmarkedSpan, UnreadMark, ValidateResult, ValidationError, WorkLimitError, connect_context, utf8_byte_offset, utf8_index]
+  __all__ = [AccessComparisonResult, AccessDecision, AccessOperand, AccessRequirementsDescription, AccessRuleActivation, AccessRuleDescription, AccessRuleResult, AggregateExplanation, AggregateResult, ArtifactReference, Assertion, AssertionReference, AssertionSupport, AssessmentLimitation, AuditPart, AuditWhole, BodyLimitError, CategoryView, Change, ConceptColor, ConceptDescription, ConceptView, Confidence, ContentEvidenceSpan, ContextAccessDecisionResult, ContextAccessRequirementsResult, ContextComponent, ContextCrosswalkTranslationResult, ContextDescription, ContextDocumentAuditResult, ContextDocumentDecisionResult, ContextGuideEvaluationResult, ContextGuideScanResult, ContextGuideViewResult, ContextResolution, ContextSchemeAggregateResult, ContextSchemeConceptDescriptionResult, ContextSchemeCoverageResult, ContextSchemeDescriptor, ContextSchemeDiffResult, ContextSchemeExplainResult, ContextSchemeNoticesResult, ContextSchemeProcessResult, ContextSchemeRenderResult, ContextSchemeScanResult, ContextSchemeSuggestForCategoriesResult, ContextSchemeSuggestResult, ContextSchemeValidateResult, ContextSchemeViewResult, CoverageReport, CtxAccess, CtxAccessRulesResponseBody, CtxCrosswalk, CtxCrosswalkDescribeResponseBody, CtxDocument, CtxGuide, CtxScheme, CtxSchemes, DiffResult, DocumentAuditReport, DocumentDecisionResult, DocumentGuideAssessment, DocumentPassage, DocumentResponseCounts, DocumentResponseProjection, DocumentWholeSurface, EngineWarning, EvaluationResult, ExplanationTrace, EzClassifyClient, EzClassifyClientError, EzClassifyContext, Fix, FixConceptReference, FormatView, GuideActor, GuideBasis, GuideBreakdownEntry, GuideCompiledDetail, GuideCompiledResult, GuideComputedRule, GuideContentEvaluation, GuideDecisionRecord, GuideDecisionResult, GuideDeterminationInput, GuideFactReference, GuideFindingDetermination, GuideNomination, GuideNotFoundError, GuideRule, GuideRuleSelection, GuideScanResult, GuideScanSpan, GuideScopeCoverage, GuideSummary, GuideUnitEvaluation, InvalidInputError, LabelPresetView, MalformedResponseError, ManualGuideSelection, ManualGuideSelectionInput, MarkingValidation, Notice, PingResult, ProcessResult, ReferenceSurfaceLabel, RenderResponse, RenderedSurface, RequestTimeoutError, RestClientCredentials, RuleReference, ScanLimits, ScanMatch, ScanResponseBody, ScanUnmarkedSpan, SchemeScope, SchemeSummary, ServerTimeoutError, ServiceUnavailableError, StructuralView, StructuralViewCategory, SuggestResult, Suggestion, Term, TraceEntry, TraceInference, TraceRepair, TraceValidationIssue, UnmarkedSpan, UnreadMark, ValidateResult, ValidationError, WorkLimitError, connect_context, utf8_byte_offset, utf8_index]
 
 module ezclassify_rest_client.client
   APPLICATION_ID_HEADER = "x-ezclassify-application-id"
@@ -86,7 +86,7 @@ module ezclassify_rest_client.context
     def notices(self, assertions: List[Assertion]) -> ContextSchemeNoticesResult
     def process(self, marking: str, *, output_format: str | None = None, surface: str | None = None, input_format: str | None = None, assertions: List[Assertion] | None = None, context: Dict[str, Any] | None = None, parts: List[str] | None = None, outputs: List[str] | None = None, suggest_for: List[str] | None = None, evaluate_conditions: List[str] | None = None) -> ContextSchemeProcessResult
     def render(self, assertions: List[Assertion], *, output_format: str | None = None, preservation: Literal["projection", "full"] | None = None) -> ContextSchemeRenderResult
-    def scan(self, text: str, *, output_format: str | None = None, input_format: str | None = None) -> ContextSchemeScanResult
+    def scan(self, text: str, *, output_format: str | None = None, input_format: str | None = None, whole: str | None = None, parts: List[str] | None = None) -> ContextSchemeScanResult
     def scopes(self) -> List[SchemeScope]
     @overload def suggest(self, partial: str, *, output_format: str | None = None, surface: str | None = None, input_format: str | None = None, filter: str | None = None, include_gated: bool | None = None) -> ContextSchemeSuggestResult
     @overload def suggest(self, *, assertions: List[Assertion], output_format: str | None = None, surface: str | None = None, filter: str | None = None, include_gated: bool | None = None) -> ContextSchemeSuggestResult
@@ -278,7 +278,7 @@ module ezclassify_rest_client.models
     surfaces: Optional[List[DocumentWholeSurface]] = None
   class CategoryView(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    default_concept: Optional[Union[str, Dict[str, Any]]] = Field(default=None, alias='defaultConcept')
+    default_concept: Optional[str] = Field(default=None, alias='defaultConcept')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     hierarchy_root: Optional[StrictBool] = Field(default=None, alias='hierarchyRoot')
     id: str
@@ -856,15 +856,12 @@ module ezclassify_rest_client.models
     duration: Optional[Dict[str, Any]] = None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     id: str
-    keywords: List[str] = Field(default_factory=list)
-    match: Optional[List[Dict[str, Any]]] = None
     model_config = ConfigDict(populate_by_name=True)
     name: str
     outcome: Dict[str, Any]
     overrides: Optional[List[str]] = None
     rationale: Optional[str] = None
     reference: Optional[str] = None
-    when: Optional[Union[str, List[str], Dict[str, Any]]] = None
   class GuideRuleSelection(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
@@ -943,16 +940,11 @@ module ezclassify_rest_client.models
     proposal_origin: Optional[Literal['analyst-authored', 'agent-drafted', 'host-imported']] = Field(default=None, alias='proposalOrigin')
     reason: str
     rule: RuleReference
-  class MarkingColorRule(_WireModel)
-    def __init__(self, /, **data: Any) -> None
-    color: ConceptColor
-    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    model_config = ConfigDict(populate_by_name=True)
-    when: Optional[Union[str, List[str], Dict[str, Any]]] = None
   class MarkingValidation(_WireModel)
     def __init__(self, /, **data: Any) -> None
     applied_fixes: List[Change] = Field(alias='appliedFixes')
     assertions: List[Assertion]
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
     errors: List[ValidationError]
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     input_was_valid: StrictBool = Field(alias='inputWasValid')
@@ -985,6 +977,7 @@ module ezclassify_rest_client.models
   class RenderResponse(_WireModel)
     def __init__(self, /, **data: Any) -> None
     assessment: Dict[str, Any]
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     result: str
@@ -1030,7 +1023,14 @@ module ezclassify_rest_client.models
     limits: ScanLimits
     model_config = ConfigDict(populate_by_name=True)
     results: List[ScanMatch]
+    unmarked: List[ScanUnmarkedSpan]
     unread: List[UnreadMark]
+  class ScanUnmarkedSpan(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    end: int
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    start: int
   class SchemeScope(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
@@ -1040,7 +1040,6 @@ module ezclassify_rest_client.models
   class SchemeSummary(_WireModel)
     def __init__(self, /, **data: Any) -> None
     color_from: Optional[str] = Field(default=None, alias='colorFrom')
-    color_rules: Optional[List[MarkingColorRule]] = Field(default=None, alias='colorRules')
     context_formats: Optional[Dict[str, List[str]]] = Field(default=None, alias='contextFormats')
     default_part_render_format: Optional[str] = Field(default=None, alias='defaultPartRenderFormat')
     default_render_format: Optional[str] = Field(default=None, alias='defaultRenderFormat')
@@ -1052,6 +1051,7 @@ module ezclassify_rest_client.models
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     guidance: Optional[str] = None
     has_parts: StrictBool = Field(alias='hasParts')
+    has_whole_category_requirements: StrictBool = Field(alias='hasWholeCategoryRequirements')
     id: str
     marking: Optional[str] = None
     model_config = ConfigDict(populate_by_name=True)

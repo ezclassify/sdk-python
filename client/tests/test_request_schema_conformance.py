@@ -473,6 +473,8 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
             "text H text",
             output_format="banner",
             input_format="portion",
+            whole="H",
+            parts=["A"],
         ),
     ),
     "scheme.render": (
