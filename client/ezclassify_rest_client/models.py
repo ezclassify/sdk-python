@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@c2b95c34f4e2c29f4f9d7852fa68754e48d1c7c3eec7a8b1b1645d3f48ed8234. DO NOT EDIT.
+# Code generated from vendored contracts@79c2e4934ddaf3126063f0b10bd4bc8167bf90f0c621185fa1001c60f3ece248. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -697,11 +697,11 @@ class Suggestion(_WireModel):
     description: str
     """Secondary label (longer name or alternate view)."""
     gated: Optional[StrictBool] = None
-    """True when this concept matches the active filter but is currently gated by the
-    scheme's rules (a rule prerequisite is unmet, or a constraint forbids it). Gated
-    suggestions are surfaced as non-selectable, explanatory rows so the user can see why
-    the concept is unavailable. Only populated when the caller passes `includeGated:
-    true` and a filter is active.
+    """True when this concept matches the active filter but cannot sit with what the
+    marking holds: a forbidden combination or an exclusive choice. Gated suggestions are
+    surfaced as non-selectable, explanatory rows so the user can see why the concept is
+    unavailable. Only populated when the caller passes `includeGated: true` and a filter
+    is active. A requirement never gates a concept; see `requires`.
     """
     group: str
     """Category label for UI grouping."""
@@ -712,14 +712,15 @@ class Suggestion(_WireModel):
     order: int
     """The concept's authored position."""
     requires: Optional[List[str]] = None
-    """When `gated` is true, the unmet prerequisite concept ids that would unlock this
-    concept. Empty array when the concept is gated by a constraint with no specific
-    prerequisite (e.g. mutual exclusion).
+    """The concept ids choosing this concept would newly require, as a hint on the option.
+    The concept stays selectable; once chosen, what it requires is an ordinary
+    validation error until it is added. Omitted when choosing it would require nothing
+    the marking does not already owe.
     """
     requires_display: Optional[List[str]] = Field(default=None, alias='requiresDisplay')
     """Resolved operational display (rendered marking view) for each id in `requires`,
-    index-aligned, so the unlock row can read "add X first" with the marking rather than
-    the raw id. `requires` stays as the machine keys.
+    index-aligned, so the hint can read "also needs X" with the marking rather than the
+    raw id. `requires` stays as the machine keys.
     """
     selected: StrictBool
     """True if this concept is already in the current marking."""
