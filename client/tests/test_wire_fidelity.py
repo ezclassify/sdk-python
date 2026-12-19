@@ -485,12 +485,10 @@ class TestGuideRuleWireFields:
             {
                 "id": "r1",
                 "name": "Rule 1",
-                "keywords": ["kw"],
                 "description": "why this rule exists",
                 "category": "pii",
                 "outcome": {"rendered": "HIGH", "concepts": [{"id": "LEVEL_HIGH"}]},
                 "rationale": "policy 4.2",
-                "when": {"any": ["A", "B"]},
                 "overrides": ["r0"],
             }
         )
@@ -498,22 +496,7 @@ class TestGuideRuleWireFields:
         assert r.category == "pii"
         assert r.outcome == {"rendered": "HIGH", "concepts": [{"id": "LEVEL_HIGH"}]}
         assert r.rationale == "policy 4.2"
-        assert r.when == {"any": ["A", "B"]}
         assert r.overrides == ["r0"]
-
-    def test_when_shorthand_forms(self):
-        assert (
-            GuideRule.from_dict(
-                {"id": "a", "name": "a", "outcome": {}, "when": "X"}
-            ).when
-            == "X"
-        )
-        assert GuideRule.from_dict(
-            {"id": "a", "name": "a", "outcome": {}, "when": ["X", "Y"]}
-        ).when == [
-            "X",
-            "Y",
-        ]
 
 
 class TestEvaluationResultBreakdown:
@@ -861,6 +844,7 @@ class TestUnknownResponseEnumValues:
                 "result": {
                     "results": [],
                     "unread": [],
+                    "unmarked": [],
                     "limits": {
                         "status": "paused",
                         "limitHit": "memory",

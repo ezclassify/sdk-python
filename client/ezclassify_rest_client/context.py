@@ -1257,6 +1257,8 @@ class CtxScheme:
         *,
         output_format: str | None = None,
         input_format: str | None = None,
+        whole: str | None = None,
+        parts: List[str] | None = None,
     ) -> ContextSchemeScanResult:
         """Scan free text for markings recognized by the context's scheme.
 
@@ -1267,6 +1269,13 @@ class CtxScheme:
         ``rendered`` is written in when no ``output_format`` is named: for a
         scheme that declares surfaces, usually the ``surface/view`` address
         of the view it was read as, otherwise the default for its ``role``.
+
+        ``unmarked`` lists the spans of ``text`` no part marking governs, only
+        where the scheme requires a part marking for the document. When
+        ``text`` is one piece of a larger document, such as one field of a
+        form, pass the markings the rest of the document carries as ``whole``
+        and ``parts``: they decide whether a part marking is required, and are
+        not scanned themselves.
 
         Args:
             text: Free text to scan for markings.
@@ -1280,10 +1289,19 @@ class CtxScheme:
                 in. For a scheme that declares surfaces, a view id, a
                 ``surface/view`` address, or the id of one of a view's forms.
                 Omitted, recognition works it out.
+            whole: Optional whole marking the document carries outside
+                ``text``, in any format the scheme reads a whole in.
+            parts: Optional part markings the document holds outside
+                ``text``. Omitting both means ``text`` is the whole document.
         """
         body: Dict[str, Any] = {"text": text}
         _put_if_set(body, "inputFormat", input_format)
         _put_if_set(body, "outputFormat", output_format)
+        if whole is not None or parts is not None:
+            document: Dict[str, Any] = {}
+            _put_if_set(document, "whole", whole)
+            _put_value_if_set(document, "parts", parts)
+            body["document"] = document
         return self._post("scheme/scan", body, ContextSchemeScanResult)
 
     def render(
@@ -1764,7 +1782,10 @@ class CtxCrosswalk:
 
         Each crosswalk names its source and target by the scheme selectors
         :meth:`EzClassifyContext.describe` lists under ``schemes``, and carries
-        the mappings and selections a translation applies. ``crosswalks`` is
+        the mappings and selections a translation applies as handbook text:
+        every fact is written in the schemes' own category and concept names,
+        and each selection candidate states in one ``trigger`` sentence when
+        it is chosen. Nothing in it is a rule a client evaluates. ``crosswalks`` is
         empty when the Context declares none. The answer goes through the
         response cache like :meth:`CtxAccess.rules`.
         """

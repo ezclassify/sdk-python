@@ -1,25 +1,25 @@
 {
   "openapiVersion": "1.0.0-dev.30",
-  "openapiSha256": "c63a407755d6feb765a93079b545f8c8ef5260d6b6f772e05a06b0f32a6f1a7d",
-  "specBundleSha256": "7f3244daee50ab466cdb778d4d70fe8a4b079fd3c369c87e68128828ef4ff6a9",
-  "specDigest": "db876754e81867550c9d5c2c98290d064cb535698edbfa87926dd1647a9c409f",
-  "contractsSha": "148a3e06b4704d5df81b1aeae377296193165f76",
+  "openapiSha256": "8a6927418144315e4c3ac5454c66a9cd4469d011e03dd2489a7e2c5486f39738",
+  "specBundleSha256": "148109ea0e03704fe19d9b511da8c47787f0752d7f65a850b76579440ad7d067",
+  "specDigest": "eec00df3cb5878c7fa85f40c7f177a6224b79ffe8a732f9cadab84f1015042ad",
+  "contractsSha": "18616a4f55eb8dbd2374f7b7741201cbac39a20a",
   "sourcePackages": {
     "@ezclassify/openapi": "1.0.0-dev.30",
     "@ezclassify/schemas": "1.0.0-dev.30",
     "@ezclassify/conformance": "1.0.0-dev.30"
   },
-  "generatedAt": "2026-12-17T16:28:32.000Z",
+  "generatedAt": "2026-12-19T13:18:19.000Z",
   "generators": {
     "python": {
       "binary": "node",
       "script": "scripts/gen.mjs",
       "version": "node",
-      "sha256": "6b589dbb73b89212baff1d7d134960396c9c27862dfec6badd0fa73ef75dae22",
+      "sha256": "14507878e088108ad547b8d3084e140bfe94a2484001570c46ca0dc2b51a50a0",
       "additionalInputs": [
         {
           "path": "scripts/gen_models.py",
-          "sha256": "7868db80794622b71a86ef194c8e6e764a101183ce4e153178cefd03285ca645"
+          "sha256": "25ae7a76005298c037de6582ef33f136c609c94645dd1f624ddd54d74a50c74d"
         },
         {
           "path": "tools/requirements-regen.txt",
@@ -27,7 +27,7 @@
         }
       ],
       "note": "sha256 is of scripts/gen.mjs; additionalInputs pins its Python implementation and native regeneration dependency requirements",
-      "jsonSchemasSha256": "3459f670472da377b5157572b104e2f2a153978a63ff919471a4a49198da4d0e"
+      "jsonSchemasSha256": "2c2258ffebc8160b708c121dbdfb9c8901994a1d81c4b9a932cbb02712dda6e2"
     }
   },
   "generatedPaths": [

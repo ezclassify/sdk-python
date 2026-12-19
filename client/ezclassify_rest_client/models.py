@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@048b6b0283510ad34c82bba755e412489e8f4019401363a79636b8532412d98f. DO NOT EDIT.
+# Code generated from vendored contracts@c2b95c34f4e2c29f4f9d7852fa68754e48d1c7c3eec7a8b1b1645d3f48ed8234. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -929,6 +929,18 @@ class UnreadMark(_WireModel):
     so the mark in `(a) (QQ) text` leads.
     """
 
+class ScanUnmarkedSpan(_WireModel):
+    """A span of scanned text that no part marking governs, where the scheme requires one.
+
+    How much text a part marking governs is the scheme's to say. `start`/`end` are
+    offsets in UTF-16 code units in the input text, as on `ScanResult`.
+    """
+
+    start: int
+    """Start position in the input text"""
+    end: int
+    """End position in the input text"""
+
 class ScanResponseBody(_WireModel):
     """What a scan answers on the wire.
 
@@ -943,6 +955,14 @@ class ScanResponseBody(_WireModel):
     unread: List[UnreadMark]
     """Failed part marking reads with recognition evidence, in document order. Delimiters
     alone do not qualify. Text beyond a stopped scan is absent.
+    """
+    unmarked: List[ScanUnmarkedSpan]
+    """The spans of `text` that no part marking governs, in document order, listed only
+    where the scheme requires a part marking for the document `text` and the request's
+    `document` form together. Empty when the scheme has no parts, requires none, or its
+    requirement does not hold for that document. Text beyond a stopped scan is absent:
+    when `limits.status` is `resource-limit`, the spans cover only the text the scan
+    read.
     """
     limits: ScanLimits
     """How far the scan got, and what stopped it."""
@@ -997,17 +1017,15 @@ class AccessDecision(_WireModel):
     """
 
 class GuideRule(_WireModel):
-    """A rule in a marking guide: a data-element description with an outcome that
-    contributes to the aggregate marking when activated.
+    """A rule in a marking guide as a client sees it: what the rule covers and what it
+    contributes to the marking when active.
 
-    Rules are presented as checkboxes in the UI. `keywords` enables keyword-search
-    filtering; `match` enables text-scan detection (e.g., finding IPv4 addresses in a
-    document body). `outcome.rendered` or `outcome.concepts` provides the marking
-    contribution. Rules with `when` are computed; they auto-activate based on sibling
-    rule selection state and do not appear as user-visible checkboxes.
+    `outcome.rendered` or `outcome.concepts` provides the marking contribution. How the
+    engine finds the rule in text and when a computed rule activates stay with the
+    engine. A scan of supplied text reports which rules it found and the text they
+    matched.
 
-    This is the named runtime/read-result shape. A guide document authors its rules as
-    `GuideRuleDoc` entries in `guide.rules`.
+    A guide document authors its rules as `GuideRuleDoc` entries in `guide.rules`.
     """
 
     category: Optional[str] = None
@@ -1018,15 +1036,6 @@ class GuideRule(_WireModel):
     """How long the rule's outcome lasts, as the guide states it."""
     id: str
     """Unique identifier within the guide."""
-    keywords: List[str] = Field(default_factory=list)
-    """Searchable terms for literal keyword filtering (absent on computed rules)."""
-    match: Optional[List[Dict[str, Any]]] = None
-    """Named pattern matchers for content evaluation. Each entry is a `MatchNode`: a leaf
-    spec referencing a built-in matcher (e.g. `{ type: 'ipv4' }`) or a custom regex (`{
-    type: 'regex', pattern: '...' }`), or a combinator node (`any` / `all` / `not` /
-    `near` / `context` / `validate`) composed over child nodes. When content is
-    evaluated, both `keywords` and `match` are checked.
-    """
     name: str
     """Human-readable display name."""
     outcome: Dict[str, Any]
@@ -1042,10 +1051,6 @@ class GuideRule(_WireModel):
     reference: Optional[str] = None
     """The rule's own reference in its guide, such as an item number. Shown with the
     guide's name when the rule may apply.
-    """
-    when: Optional[Union[str, List[str], Dict[str, Any]]] = None
-    """When present, the rule is computed: it activates when this block holds over the
-    rules the user selected, and it is not offered as a checkbox.
     """
 
 class GuideScanSpan(_WireModel):
@@ -1532,6 +1537,10 @@ class MarkingValidation(_WireModel):
     the defaults for the role the marking has in this document that the rule
     `RenderConfigDoc.surfaces` states for an unnamed output selects.
     """
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
+    """Portable scheme-derived display color for the settled marking. Embedding hosts may
+    override this presentation default.
+    """
 
 class DocumentWholeSurface(_WireModel):
     """One surface of a whole marking at its original position in the document."""
@@ -1626,16 +1635,6 @@ class ReferenceSurfaceLabel(_WireModel):
     plural: str
     """The noun for more than one, such as `Handbooks`."""
 
-class MarkingColorRule(_WireModel):
-    """Ordered scheme-default or host display-color override."""
-
-    when: Optional[Union[str, List[str], Dict[str, Any]]] = None
-    """Assertion-set condition. Omit only on the final rule to create the standard
-    unconditional/anything-else fallback.
-    """
-    color: ConceptColor
-    """Complete background/text pair to use when the condition matches."""
-
 class SchemeSummary(_WireModel):
     """Context scheme summary response."""
 
@@ -1658,8 +1657,6 @@ class SchemeSummary(_WireModel):
     """
     color_from: Optional[str] = Field(default=None, alias='colorFrom')
     """Single-category scheme-default color source, when category mode is used."""
-    color_rules: Optional[List[MarkingColorRule]] = Field(default=None, alias='colorRules')
-    """Ordered rule-driven color outcomes, when rule mode is used."""
     role_aware: Optional[StrictBool] = Field(default=None, alias='roleAware')
     """Whether a part is read with its whole (`part.read_with_whole`). Omitted or false for
     a scheme without parts.
@@ -1667,6 +1664,10 @@ class SchemeSummary(_WireModel):
     has_parts: StrictBool = Field(alias='hasParts')
     """Whether the scheme declares parts. False: nothing is read as a part, no part is
     required, and a request that names the part role is refused.
+    """
+    has_whole_category_requirements: StrictBool = Field(alias='hasWholeCategoryRequirements')
+    """Whether the scheme names categories a whole marking must carry, under any condition.
+    Which categories, and when, stay with the runtime.
     """
     vocabulary: Optional[Dict[str, Term]] = None
     """Display vocabulary: the scheme's `vocabulary` terms, followed by `whole` and `part`
@@ -1763,10 +1764,11 @@ class CategoryView(_WireModel):
     comparison counts a whole-marking concept here as covering a part's concept of equal
     or lower rank. It does not change rendering.
     """
-    default_concept: Optional[Union[str, Dict[str, Any]]] = Field(default=None, alias='defaultConcept')
+    default_concept: Optional[str] = Field(default=None, alias='defaultConcept')
     """Concept ID to assert automatically when no selection exists in this category. With
-    `single: true`, this provides a default level. Mirrors the scheme's
-    `default_concept` for the category.
+    `single: true`, this provides a default level. Present only when the scheme's
+    `default_concept` for the category always applies. A default that depends on a
+    condition is applied by the engine and not described here.
     """
 
 class FormatView(_WireModel):
@@ -2542,6 +2544,10 @@ class RenderResponse(_WireModel):
     what collapsed, what this format cannot write. Bound to this render, not to the
     format in the abstract.
     """
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
+    """Portable scheme-derived display color for the settled marking. Embedding hosts may
+    override this presentation default.
+    """
 
 class ContextSchemeProcessResult(_WireModel):
     """Context envelope returned by scheme processing."""
@@ -2879,7 +2885,7 @@ class ContextDocumentDecisionResult(_WireModel):
 
 
 # Resolve postponed references after every generated declaration exists.
-for _model_name in ['ArtifactReference', 'RuleReference', 'AssertionReference', 'AccessOperand', 'AccessComparisonResult', 'AccessRuleActivation', 'Assertion', 'ValidationError', 'EngineWarning', 'FixConceptReference', 'Fix', 'Change', 'ConceptColor', 'AggregateExplanation', 'ValidateResult', 'ProcessResult', 'TraceEntry', 'TraceRepair', 'TraceValidationIssue', 'TraceInference', 'ExplanationTrace', 'Suggestion', 'AggregateResult', 'DiffResult', 'ScanMatch', 'ScanLimits', 'UnreadMark', 'ScanResponseBody', 'AccessRuleResult', 'AccessDecision', 'GuideRule', 'GuideScanSpan', 'GuideScanResult', 'GuideBreakdownEntry', 'EvaluationResult', 'CoverageReport', 'ConceptDescription', 'Notice', 'SuggestResult', 'AccessRuleDescription', 'AccessRequirementsDescription', 'ConceptView', 'StructuralViewCategory', 'StructuralView', 'MarkingValidation', 'DocumentWholeSurface', 'AuditWhole', 'UnmarkedSpan', 'AuditPart', 'Term', 'ReferenceSurfaceLabel', 'MarkingColorRule', 'SchemeSummary', 'CategoryView', 'FormatView', 'LabelPresetView', 'SchemeScope', 'DocumentAuditReport', 'ContextResolution', 'AssessmentLimitation', 'ContentEvidenceSpan', 'GuideSummary', 'DocumentPassage', 'GuideNomination', 'GuideFindingDetermination', 'ManualGuideSelectionInput', 'ManualGuideSelection', 'GuideDeterminationInput', 'GuideRuleSelection', 'GuideFactReference', 'AssertionSupport', 'GuideBasis', 'RenderedSurface', 'GuideComputedRule', 'GuideCompiledDetail', 'GuideCompiledResult', 'GuideUnitEvaluation', 'GuideContentEvaluation', 'GuideScopeCoverage', 'DocumentGuideAssessment', 'GuideActor', 'GuideDecisionResult', 'GuideDecisionRecord', 'DocumentDecisionResult', 'DocumentResponseCounts', 'DocumentResponseProjection', 'RenderResponse', 'ContextSchemeProcessResult', 'ContextSchemeValidateResult', 'ContextSchemeExplainResult', 'ContextSchemeSuggestResult', 'ContextSchemeSuggestForCategoriesResult', 'ContextSchemeAggregateResult', 'ContextSchemeScanResult', 'ContextSchemeRenderResult', 'ContextSchemeCoverageResult', 'ContextSchemeConceptDescriptionResult', 'ContextSchemeDiffResult', 'ContextSchemeNoticesResult', 'ContextSchemeViewResult', 'ContextGuideScanResult', 'ContextGuideEvaluationResult', 'ContextGuideViewResult', 'ContextAccessDecisionResult', 'ContextAccessRequirementsResult', 'CtxAccessRulesResponseBody', '_HealthResponse', '_CtxListResponseBody', '_CtxVersionsResponseBody', 'ContextComponent', 'ContextSchemeDescriptor', 'ContextDescription', 'ContextCrosswalkTranslationResult', 'CtxCrosswalkDescribeResponseBody', 'ContextDocumentAuditResult', 'ContextDocumentDecisionResult']:
+for _model_name in ['ArtifactReference', 'RuleReference', 'AssertionReference', 'AccessOperand', 'AccessComparisonResult', 'AccessRuleActivation', 'Assertion', 'ValidationError', 'EngineWarning', 'FixConceptReference', 'Fix', 'Change', 'ConceptColor', 'AggregateExplanation', 'ValidateResult', 'ProcessResult', 'TraceEntry', 'TraceRepair', 'TraceValidationIssue', 'TraceInference', 'ExplanationTrace', 'Suggestion', 'AggregateResult', 'DiffResult', 'ScanMatch', 'ScanLimits', 'UnreadMark', 'ScanUnmarkedSpan', 'ScanResponseBody', 'AccessRuleResult', 'AccessDecision', 'GuideRule', 'GuideScanSpan', 'GuideScanResult', 'GuideBreakdownEntry', 'EvaluationResult', 'CoverageReport', 'ConceptDescription', 'Notice', 'SuggestResult', 'AccessRuleDescription', 'AccessRequirementsDescription', 'ConceptView', 'StructuralViewCategory', 'StructuralView', 'MarkingValidation', 'DocumentWholeSurface', 'AuditWhole', 'UnmarkedSpan', 'AuditPart', 'Term', 'ReferenceSurfaceLabel', 'SchemeSummary', 'CategoryView', 'FormatView', 'LabelPresetView', 'SchemeScope', 'DocumentAuditReport', 'ContextResolution', 'AssessmentLimitation', 'ContentEvidenceSpan', 'GuideSummary', 'DocumentPassage', 'GuideNomination', 'GuideFindingDetermination', 'ManualGuideSelectionInput', 'ManualGuideSelection', 'GuideDeterminationInput', 'GuideRuleSelection', 'GuideFactReference', 'AssertionSupport', 'GuideBasis', 'RenderedSurface', 'GuideComputedRule', 'GuideCompiledDetail', 'GuideCompiledResult', 'GuideUnitEvaluation', 'GuideContentEvaluation', 'GuideScopeCoverage', 'DocumentGuideAssessment', 'GuideActor', 'GuideDecisionResult', 'GuideDecisionRecord', 'DocumentDecisionResult', 'DocumentResponseCounts', 'DocumentResponseProjection', 'RenderResponse', 'ContextSchemeProcessResult', 'ContextSchemeValidateResult', 'ContextSchemeExplainResult', 'ContextSchemeSuggestResult', 'ContextSchemeSuggestForCategoriesResult', 'ContextSchemeAggregateResult', 'ContextSchemeScanResult', 'ContextSchemeRenderResult', 'ContextSchemeCoverageResult', 'ContextSchemeConceptDescriptionResult', 'ContextSchemeDiffResult', 'ContextSchemeNoticesResult', 'ContextSchemeViewResult', 'ContextGuideScanResult', 'ContextGuideEvaluationResult', 'ContextGuideViewResult', 'ContextAccessDecisionResult', 'ContextAccessRequirementsResult', 'CtxAccessRulesResponseBody', '_HealthResponse', '_CtxListResponseBody', '_CtxVersionsResponseBody', 'ContextComponent', 'ContextSchemeDescriptor', 'ContextDescription', 'ContextCrosswalkTranslationResult', 'CtxCrosswalkDescribeResponseBody', 'ContextDocumentAuditResult', 'ContextDocumentDecisionResult']:
     globals()[_model_name].model_rebuild()
 del _model_name
 
@@ -2978,12 +2984,10 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                      ('canonical', False),
                                      ('accepts', False)]},
  'CategoryTierMap': {'v': {'i': 'TierComposition'}, 'd': []},
- 'CategoryView': {'r': [('id', False), ('label', False), ('rollup', False)],
-                  'p': {'defaultConcept': 'ConditionalDefaultConcept'}},
+ 'CategoryView': {'r': [('id', False), ('label', False), ('rollup', False)]},
  'Change': {'r': [('ruleId', False), ('action', False), ('message', False)],
             'p': {'add': {'i': 'FixConceptReference'},
                   'remove': {'i': 'FixConceptReference'}}},
- 'CharacterWindow': {'r': [('chars', False)]},
  'CheckCoverageResult': {'r': [('covered', False),
                                ('missing', False),
                                ('missingLabels', False),
@@ -3018,8 +3022,6 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                  'p': {'color': 'ConceptColor',
                        'notices': {'i': 'ConceptNotice'},
                        'textInput': {'p': {'encoding': 'ValueEncoding'}}}},
- 'ConditionalDefaultConcept': {'r': [('concept', False), ('when', False)],
-                               'p': {'when': 'RuleWhen'}},
  'ContentEvidenceSpan': {'r': [('start', False),
                                ('end', False),
                                ('offsetEncoding', False),
@@ -3033,14 +3035,11 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                      'p': {'resolution': 'ContextResolution',
                                            'result': 'AccessRequirementsDescription',
                                            'responseProjection': 'DocumentResponseProjection'}},
- 'ContextCrosswalkCandidate': {'r': [('disposition', False),
-                                     ('id', False),
+ 'ContextCrosswalkCandidate': {'r': [('id', False),
+                                     ('disposition', False),
+                                     ('trigger', False),
                                      ('reason', False)],
-                               'p': {'when': 'CrosswalkSelectionCondition',
-                                     'score': {'i': 'AssertionReference'},
-                                     'sources': {'i': 'AssertionReference'},
-                                     'mappings': {'i': 'CrosswalkMapping'},
-                                     'targets': {'i': 'CrosswalkTarget'}}},
+                               'p': {'mappings': {'i': 'CrosswalkMapping'}}},
  'ContextCrosswalkDescriptor': {'r': [('id', False),
                                       ('version', False),
                                       ('name', False),
@@ -3188,9 +3187,7 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
  'CrosswalkMapping': {'r': [('id', False),
                             ('source', False),
                             ('disposition', False),
-                            ('reason', False)],
-                      'p': {'source': 'AssertionReference',
-                            'targets': {'i': 'CrosswalkTarget'}}},
+                            ('reason', False)]},
  'CrosswalkMappingForbidMatch': {'r': [('kind', False),
                                        ('mappingId', False),
                                        ('source', False),
@@ -3202,9 +3199,6 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                             ('reason', False)],
                       'p': {'source': 'AssertionReference',
                             'targets': {'i': 'CrosswalkTarget'}}},
- 'CrosswalkSelectionCondition': {'p': {'any': {'i': 'AssertionReference'},
-                                       'all': {'i': 'AssertionReference'},
-                                       'none': {'i': 'AssertionReference'}}},
  'CrosswalkSelectionForbidMatch': {'r': [('kind', False),
                                          ('selectionId', False),
                                          ('candidateId', False),
@@ -3473,7 +3467,6 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                    'manualSelections': {'i': 'ManualGuideSelectionInput'}}},
  'GuideFactReference': {'r': [('kind', False), ('factId', False)]},
  'GuideFindingDetermination': {'r': [('findingId', False), ('decision', False)]},
- 'GuideMatchSpec': {'r': [('type', False)]},
  'GuideNomination': {'r': [('findingId', False),
                            ('origin', False),
                            ('rule', False),
@@ -3489,16 +3482,13 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                            'evidence': {'i': 'ContentEvidenceSpan'},
                            'proposedAssertions': {'i': 'AssertionReference'}}},
  'GuideRule': {'r': [('id', False), ('name', False), ('outcome', False)],
-               'p': {'match': {'i': 'MatchNode'},
-                     'outcome': 'GuideRuleOutcome',
-                     'when': 'GuideWhen'}},
+               'p': {'outcome': 'GuideRuleOutcome'}},
  'GuideRuleOutcome': {'p': {'concepts': {'i': 'ConceptRef'}}},
  'GuideRuleSelection': {'r': [('guideId', False), ('ruleId', False)]},
  'GuideRuleView': {'r': [('id', False),
                          ('name', False),
                          ('outcomeText', False),
                          ('isComputed', False),
-                         ('keywords', False),
                          ('matcherLabels', False),
                          ('dependsOn', False),
                          ('dependsOnNames', False),
@@ -3537,24 +3527,6 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                                         ('items', False)],
                                                   'p': {'items': {'i': 'GuideRuleView'}}}},
                              'uncategorized': {'i': 'GuideRuleView'}}},
- 'GuideWhen': {'p': {'any': {'i': 'GuideWhenNode'},
-                     'all': {'i': 'GuideWhenNode'},
-                     'none': {'i': 'GuideWhenNode'}}},
- 'GuideWhenHas': {'r': [('has', False)]},
- 'GuideWhenNode': {'u': [{'k': 'object', 's': 'GuideWhenHas', 'r': [('has', False)]},
-                         {'k': 'object',
-                          's': 'GuideWhenTest',
-                          'c': {'operator': ['has_concept',
-                                             'not_has_concept',
-                                             'has_content',
-                                             'count_gt',
-                                             'count_gte',
-                                             'count_eq',
-                                             'count_lt',
-                                             'count_lte']},
-                          'r': [('operator', False)]},
-                         {'k': 'object', 's': 'GuideWhen'}]},
- 'GuideWhenTest': {'r': [('operator', False)]},
  'HealthResponse': {'r': [('status', False),
                           ('engineVersion', False),
                           ('engineSha', False),
@@ -3576,8 +3548,6 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                                      ('reason', False)],
                                'p': {'rule': 'RuleReference',
                                      'evidence': {'i': 'ContentEvidenceSpan'}}},
- 'MarkingColorRule': {'r': [('color', False)],
-                      'p': {'when': 'RuleWhen', 'color': 'ConceptColor'}},
  'MarkingValidation': {'r': [('assertions', False),
                              ('recognition', False),
                              ('valid', False),
@@ -3590,42 +3560,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                              'recognition': 'RecognitionResult',
                              'errors': {'i': 'ValidationError'},
                              'proposedFixes': {'i': 'Fix'},
-                             'appliedFixes': {'i': 'Change'}}},
- 'MatchAllNode': {'r': [('all', False), ('within', False)],
-                  'p': {'all': {'i': 'MatchNode'}, 'within': 'Win'}},
- 'MatchAnyNode': {'r': [('any', False)], 'p': {'any': {'i': 'MatchNode'}}},
- 'MatchContextExpression': {'r': [('candidate', False),
-                                  ('cue', False),
-                                  ('within', False)],
-                            'p': {'candidate': 'MatchNode',
-                                  'cue': 'MatchNode',
-                                  'within': 'Win'}},
- 'MatchContextNode': {'r': [('context', False)],
-                      'p': {'context': 'MatchContextExpression'}},
- 'MatchNearExpression': {'r': [('a', False), ('b', False), ('within', False)],
-                         'p': {'a': 'MatchNode', 'b': 'MatchNode', 'within': 'Win'}},
- 'MatchNearNode': {'r': [('near', False)], 'p': {'near': 'MatchNearExpression'}},
- 'MatchNode': {'u': [{'k': 'object', 's': 'GuideMatchSpec', 'r': [('type', False)]},
-                     {'k': 'object', 's': 'MatchAnyNode', 'r': [('any', False)]},
-                     {'k': 'object',
-                      's': 'MatchAllNode',
-                      'r': [('all', False), ('within', False)]},
-                     {'k': 'object',
-                      's': 'MatchNotNode',
-                      'r': [('not', False), ('of', False), ('within', False)]},
-                     {'k': 'object', 's': 'MatchNearNode', 'r': [('near', False)]},
-                     {'k': 'object',
-                      's': 'MatchContextNode',
-                      'r': [('context', False)]},
-                     {'k': 'object',
-                      's': 'MatchValidateNode',
-                      'r': [('validate', False)]}]},
- 'MatchNotNode': {'r': [('not', False), ('of', False), ('within', False)],
-                  'p': {'not': 'MatchNode', 'of': 'MatchNode', 'within': 'Win'}},
- 'MatchValidateNode': {'r': [('validate', False)],
-                       'p': {'validate': 'MatchValidationExpression'}},
- 'MatchValidationExpression': {'r': [('candidate', False), ('with', False)],
-                               'p': {'candidate': 'MatchNode'}},
+                             'appliedFixes': {'i': 'Change'},
+                             'displayColor': 'ConceptColor'}},
  'Notice': {'r': [('conceptId', False),
                   ('conceptName', False),
                   ('type', False),
@@ -3680,9 +3616,11 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
  'RenderFieldConflict': {'r': [('field', False), ('assertions', False)],
                          'p': {'assertions': {'i': 'AssertionRef'}}},
  'RenderResponse': {'r': [('result', False), ('assessment', False)],
-                    'p': {'assessment': 'RenderAssessment'}},
+                    'p': {'assessment': 'RenderAssessment',
+                          'displayColor': 'ConceptColor'}},
  'RenderResult': {'r': [('rendered', False), ('assessment', False)],
-                  'p': {'assessment': 'RenderAssessment'}},
+                  'p': {'assessment': 'RenderAssessment',
+                        'displayColor': 'ConceptColor'}},
  'RenderResultsByFormat': {'v': 'RenderResult', 'd': []},
  'RenderedSurface': {'r': [('scopeId', False),
                            ('label', False),
@@ -3692,38 +3630,14 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                      'p': {'errors': {'i': 'ValidationError'}}},
  'RuleReference': {'r': [('artifact', False), ('ruleId', False), ('ruleDigest', False)],
                    'p': {'artifact': 'ArtifactReference'}},
- 'RuleWhen': {'u': [{'k': 'array'},
-                    {'k': 'object',
-                     's': 'RuleWhenQuantifier',
-                     'c': {'target': ['contributors'],
-                           'quantifier': ['any', 'all', 'none']}}]},
- 'RuleWhenNode': {'u': [{'k': 'object',
-                         'c': {'operator': ['has_content',
-                                            'has_concept',
-                                            'not_has_concept',
-                                            'count_gt',
-                                            'count_gte',
-                                            'count_eq',
-                                            'count_lt',
-                                            'count_lte',
-                                            'min_rank',
-                                            'subset_of',
-                                            'shares_concept_with',
-                                            'every_has_concept',
-                                            'any_lacks_concept'],
-                               'role': ['whole', 'part'],
-                               'target': ['self', 'context', 'contributors']}},
-                        {'k': 'object',
-                         's': 'RuleWhenQuantifier',
-                         'c': {'target': ['contributors'],
-                               'quantifier': ['any', 'all', 'none']}}]},
- 'RuleWhenQuantifier': {'p': {'any': {'i': 'RuleWhenNode'},
-                              'all': {'i': 'RuleWhenNode'},
-                              'none': {'i': 'RuleWhenNode'}}},
  'ScanLimits': {'r': [('status', False), ('regionsFound', False)]},
- 'ScanResponseBody': {'r': [('results', False), ('unread', False), ('limits', False)],
+ 'ScanResponseBody': {'r': [('results', False),
+                            ('unread', False),
+                            ('unmarked', False),
+                            ('limits', False)],
                       'p': {'results': {'i': 'ScanResult'},
                             'unread': {'i': 'UnreadMark'},
+                            'unmarked': {'i': 'ScanUnmarkedSpan'},
                             'limits': 'ScanLimits'}},
  'ScanResult': {'r': [('marking', False),
                       ('start', False),
@@ -3733,14 +3647,15 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                       ('wrapped', False),
                       ('role', False)],
                 'p': {'result': 'ValidateResult', 'proposedFixes': {'i': 'Fix'}}},
+ 'ScanUnmarkedSpan': {'r': [('start', False), ('end', False)]},
  'SchemeScope': {'r': [('id', False), ('label', False)]},
  'SchemeSummary': {'r': [('id', False),
                          ('version', False),
                          ('name', False),
                          ('hasParts', False),
+                         ('hasWholeCategoryRequirements', False),
                          ('referenceSurfaceLabel', False)],
-                   'p': {'colorRules': {'i': 'MarkingColorRule'},
-                         'referenceSurfaceLabel': 'ReferenceSurfaceLabel',
+                   'p': {'referenceSurfaceLabel': 'ReferenceSurfaceLabel',
                          'contextFormats': {'r': [('whole', False), ('part', False)]},
                          'embeddedMarking': {'i': 'EmbeddedMarkingStyle'}}},
  'SchemeViewResponse': {'r': [('id', False),
@@ -3768,7 +3683,6 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                       ('order', False)]},
  'TextValueEncoding': {'r': [('type', False)]},
  'TierComposition': {'r': [('tier', False), ('attachedBy', False)]},
- 'TokenWindow': {'r': [('tokens', False)]},
  'TraceEntry': {'r': [('stage', False), ('action', False), ('detail', False)]},
  'TraceInference': {'r': [('ruleId', False),
                           ('conceptId', False),
@@ -3833,9 +3747,7 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessComparisonResult': {'r': [('left', False)
                           's': 'CompositeValueEncoding',
                           'c': {'type': ['composite']},
                           'r': [('type', False), ('fields', False)]}]},
- 'Warning': {'r': [('kind', False), ('message', False)]},
- 'Win': {'u': [{'k': 'object', 's': 'TokenWindow', 'r': [('tokens', False)]},
-               {'k': 'object', 's': 'CharacterWindow', 'r': [('chars', False)]}]}}
+ 'Warning': {'r': [('kind', False), ('message', False)]}}
 
 # The OpenAPI component each public model is generated from, where
 # it has one. A component that requires nothing has no table entry.
@@ -3867,6 +3779,7 @@ _MODEL_SHAPES: Dict[str, str] = {
     'ScanMatch': 'ScanResult',
     'ScanLimits': 'ScanLimits',
     'UnreadMark': 'UnreadMark',
+    'ScanUnmarkedSpan': 'ScanUnmarkedSpan',
     'ScanResponseBody': 'ScanResponseBody',
     'AccessRuleResult': 'AccessRuleResult',
     'AccessDecision': 'AccessDecision',
@@ -3888,7 +3801,6 @@ _MODEL_SHAPES: Dict[str, str] = {
     'UnmarkedSpan': 'DocumentUnmarkedSpan',
     'Term': 'Term',
     'ReferenceSurfaceLabel': 'ReferenceSurfaceLabel',
-    'MarkingColorRule': 'MarkingColorRule',
     'SchemeSummary': 'SchemeSummary',
     'CategoryView': 'CategoryView',
     'FormatView': 'FormatView',
