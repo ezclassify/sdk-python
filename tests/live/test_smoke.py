@@ -146,4 +146,4 @@ def test_live_decision_on_a_nominated_finding(live_server: str) -> None:
     assert isinstance(determined.surfaces, list)
     assert refusal.value.status_code == 400
     assert refusal.value.code == "INVALID_INPUT"
-    assert refusal.value.detail == "unknown-finding"
+    assert refusal.value.detail.reason == "unknown-finding"

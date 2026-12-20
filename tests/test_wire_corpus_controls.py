@@ -18,12 +18,12 @@ def _case() -> WireCase:
         "sample",
         "POST",
         "/v1/ctx/example/1.0.0/scheme/process",
-        {"input": "OPEN", "outputs": ["first", "second"]},
+        {"marking": "OPEN", "outputs": ["first", "second"]},
         True,
         {},
         "context-token",
         400,
-        {"code": "INVALID_INPUT", "detail": "fixture"},
+        {"code": "INVALID_INPUT", "message": "Invalid request."},
         {"content-type": "application/json"},
     )
 
@@ -46,9 +46,9 @@ def _request(
 @pytest.mark.parametrize(
     "body",
     [
-        {"input": "OPEN"},
-        {"input": "OPEN", "outputs": ["second", "first"]},
-        {"input": "OPEN", "outputs": ["first", "second"], "fix": False},
+        {"marking": "OPEN"},
+        {"marking": "OPEN", "outputs": ["second", "first"]},
+        {"marking": "OPEN", "outputs": ["first", "second"], "role": "part"},
     ],
 )
 def test_changed_request_body_is_not_answered(body: object) -> None:
@@ -191,12 +191,16 @@ def test_changed_response_cannot_pass_the_adapter_gate(mutation: str) -> None:
         "ctx-scheme-process.undeclared-format",
         "POST",
         "/v1/ctx/example/1.0.0/scheme/process",
-        {"input": "OPEN", "outputFormat": "not-declared"},
+        {"marking": "OPEN", "outputFormat": "not-declared"},
         True,
         {},
         "context-token",
         400,
-        {"code": "INVALID_INPUT", "detail": "outputFormat: not-declared"},
+        {
+            "code": "INVALID_INPUT",
+            "message": "Unknown output format.",
+            "detail": {"field": "/outputFormat"},
+        },
         {"content-type": "application/json"},
     )
     replay = Replay(WireCorpus([case], {}), [case.id])
@@ -206,7 +210,11 @@ def test_changed_response_cannot_pass_the_adapter_gate(mutation: str) -> None:
         if mutation == "payload":
             response = httpx.Response(
                 400,
-                json={"code": "INVALID_INPUT", "detail": "silently-changed"},
+                json={
+                    "code": "INVALID_INPUT",
+                    "message": "Unknown output format.",
+                    "detail": {"field": "/inputFormat"},
+                },
                 headers=case.response_headers,
                 request=request,
             )

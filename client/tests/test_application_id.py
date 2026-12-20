@@ -46,8 +46,6 @@ def test_deployment_client_sends_the_id_on_context_routes_not_health() -> None:
         json={
             "status": "ok",
             "engineVersion": "1.0.0",
-            "engineSha": "",
-            "gitTag": "",
             "openapiVersion": "1.0.0",
             "abiVersion": "v1",
         },

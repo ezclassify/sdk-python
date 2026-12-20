@@ -155,7 +155,11 @@ def test_report_explains_why_a_part_failed_validation(
         "BOGUS",
         valid=False,
         errors=[
-            {"constraintId": "unknown", "message": "BOGUS is not a recognized marking"},
+            {
+                "id": "e1",
+                "kind": "unmatched-token",
+                "message": "BOGUS is not a recognized marking",
+            },
         ],
     )
     out = render_report(
@@ -204,7 +208,14 @@ def test_report_gives_the_reasons_a_coverage_check_was_refused(
         whole="LOW",
         whole_covers_parts=coverage(
             False,
-            refusals=[{"constraintId": "rollup", "message": "rollup was refused"}],
+            refusals=[
+                {
+                    "id": "e1",
+                    "kind": "rule",
+                    "ruleId": "rollup",
+                    "message": "rollup was refused",
+                }
+            ],
         ),
     )
     out = render_report(capsys, ClassifyResult(report, AGGREGATE_HIGH))
@@ -217,7 +228,13 @@ def test_report_gives_the_reasons_the_authored_overall_failed_validation(
     whole = validation(
         "",
         valid=False,
-        errors=[{"constraintId": "unknown", "message": "overall is not recognized"}],
+        errors=[
+            {
+                "id": "e1",
+                "kind": "unmatched-token",
+                "message": "overall is not recognized",
+            }
+        ],
     )
     report = audit_report([part("LOW")], whole="WHAT", whole_validation=whole)
     out = render_report(capsys, ClassifyResult(report, aggregate("LOW")))

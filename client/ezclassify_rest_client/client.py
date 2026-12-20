@@ -438,13 +438,6 @@ def _major_minor(version: str) -> str:
     return f"{parts[0]}.{parts[1] if len(parts) > 1 else '0'}"
 
 
-@dataclass
-class PingResult:
-    """Engine version reported by the REST deployment."""
-
-    engine_version: str
-
-
 @dataclass(frozen=True)
 class RestClientCredentials:
     """Independent caller identity and Context authorization credentials.
@@ -643,11 +636,11 @@ class EzClassifyClient:
         """Return the wire-contract version this client was generated against."""
         return CLIENT_SPEC_VERSION
 
-    def ping(self) -> PingResult:
+    def ping(self) -> Health:
         """Read deployment health and warn once on an engine minor mismatch.
 
         Returns:
-            The deployed engine version.
+            The health report, including the deployed engine and contract versions.
 
         Raises:
             MalformedResponseError: The answer is not the health report the
@@ -655,10 +648,7 @@ class EzClassifyClient:
             EzClassifyClientError: The server refused the request or could not
                 be reached. A 429 carries ``retry_after``.
         """
-        body = self._get("/v1/health", Health, "health")
-        result = PingResult(
-            engine_version=body.engine_version,
-        )
+        result = self._get("/v1/health", Health, "health")
         if not self._version_warn_emitted and _major_minor(
             CLIENT_SPEC_VERSION
         ) != _major_minor(result.engine_version):

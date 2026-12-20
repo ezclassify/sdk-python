@@ -47,9 +47,8 @@ def part(
         {
             "marking": marking,
             "start": start,
-            "end": start + len(marking),
-            "offsetEncoding": "utf-8-bytes",
-            "scopeId": "portion",
+            "end": start + len(marking.encode("utf-8")),
+            "unitId": "part-1",
             "validation": validation(
                 marking if rendered is None else rendered, valid, errors
             ).model_dump(by_alias=True),
@@ -126,6 +125,5 @@ def aggregate(
         errors=[],
         warnings=[],
         applied_fixes=[],
-        proposed_fixes=[],
         notices=notices or [],
     )

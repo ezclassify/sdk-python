@@ -22,6 +22,8 @@ from ezclassify_rest_client import (
     GuideActor,
     GuideFindingDetermination,
     GuideSelection,
+    MarkingDocument,
+    ScanDocumentMarkings,
 )
 
 from .wire_corpus import WireCase
@@ -91,8 +93,8 @@ def _attributes(body: dict[str, object]) -> dict[str, object]:
     return value
 
 
-def _context(body: dict[str, object]) -> dict[str, object] | None:
-    value = body.get("context")
+def _environment(body: dict[str, object]) -> dict[str, object] | None:
+    value = body.get("environment")
     assert value is None or isinstance(value, dict)
     return value
 
@@ -164,12 +166,14 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
     assert isinstance(body, dict)
     if op == "scheme/process":
         return s.process(
-            _text(body, "input"),
+            _text(body, "marking"),
             output_format=_optional_text(body, "outputFormat"),
-            surface=_optional_text(body, "surface"),
+            scope=_optional_text(body, "scope"),
             input_format=_optional_text(body, "inputFormat"),
             assertions=_facts(body["assertions"]) if "assertions" in body else None,
-            parts=_strings(body, "parts"),
+            document=MarkingDocument.model_validate(body["document"])
+            if "document" in body
+            else None,
             outputs=_strings(body, "outputs"),
             suggest_for=_strings(body, "suggestFor"),
         )
@@ -178,14 +182,17 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
             return s.validate(
                 assertions=_facts(body["assertions"]),
                 output_format=_optional_text(body, "outputFormat"),
-                surface=_optional_text(body, "surface"),
+                scope=_optional_text(body, "scope"),
             )
         return s.validate(
-            _text(body, "input"),
+            _text(body, "marking"),
             input_format=_optional_text(body, "inputFormat"),
             output_format=_optional_text(body, "outputFormat"),
-            surface=_optional_text(body, "surface"),
-            context=_context(body),
+            scope=_optional_text(body, "scope"),
+            role=_optional_text(body, "role"),
+            document=MarkingDocument.model_validate(body["document"])
+            if "document" in body
+            else None,
         )
     if op == "scheme/suggest":
         include_gated = body.get("includeGated")
@@ -194,15 +201,15 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
             return s.suggest(
                 assertions=_facts(body["assertions"]),
                 output_format=_optional_text(body, "outputFormat"),
-                surface=_optional_text(body, "surface"),
+                scope=_optional_text(body, "scope"),
                 filter=_optional_text(body, "filter"),
                 include_gated=include_gated,
             )
         return s.suggest(
-            _text(body, "input"),
+            _text(body, "marking"),
             input_format=_optional_text(body, "inputFormat"),
             output_format=_optional_text(body, "outputFormat"),
-            surface=_optional_text(body, "surface"),
+            scope=_optional_text(body, "scope"),
             filter=_optional_text(body, "filter"),
             include_gated=include_gated,
         )
@@ -215,7 +222,7 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
             _text(body, "presetId"), output_format=_optional_text(body, "outputFormat")
         )
     if op == "scheme/explain":
-        return s.explain(_text(body, "input"))
+        return s.explain(_text(body, "marking"))
     if op == "scheme/render":
         return s.render(
             _facts(body["assertions"]),
@@ -226,45 +233,42 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
     if op == "scheme/notices":
         return s.notices(_facts(body["assertions"]))
     if op == "scheme/scan":
-        document = body.get("document", {})
-        assert isinstance(document, dict)
         return s.scan(
             _text(body, "text"),
-            whole=_optional_text(document, "whole"),
-            parts=_strings(document, "parts"),
+            document=ScanDocumentMarkings.model_validate(body["document"])
+            if "document" in body
+            else None,
         )
     if op == "scheme/aggregate":
         if "assertionSets" in body:
             sets = body["assertionSets"]
             assert isinstance(sets, list)
             return s.aggregate_assertions([_facts(item) for item in sets])
-        inputs = _strings(body, "inputs")
-        assert inputs is not None
-        return s.aggregate(inputs)
+        markings = _strings(body, "markings")
+        assert markings is not None
+        return s.aggregate(markings)
     if op == "scheme/check-coverage":
-        children = _strings(body, "children")
-        assert children is not None
-        return s.check_coverage(children, _text(body, "parent"))
+        parts = _strings(body, "parts")
+        assert parts is not None
+        return s.check_coverage(_text(body, "whole"), parts)
     if op == "access/check":
         if "assertions" in body:
             return ctx.access.check(
-                _facts(body["assertions"]), _attributes(body), context=_context(body)
+                _facts(body["assertions"]),
+                _attributes(body),
+                environment=_environment(body),
             )
         return ctx.access.check_by_marking(
-            _text(body, "marking"), _attributes(body), context=_context(body)
+            _text(body, "marking"), _attributes(body), environment=_environment(body)
         )
     if op == "access/describe-requirements":
         return ctx.access.describe_requirements(_text(body, "marking"))
     if op == "guide/scan":
         return ctx.guide.scan(_text(body, "text"))
     if op == "guide/evaluate":
-        if "selections" in body:
-            return ctx.guide.evaluate_many(
-                *(GuideSelection.model_validate(item) for item in body["selections"])
-            )
-        rules = _strings(body, "selectedRuleIds")
-        assert rules is not None
-        return ctx.guide.evaluate(_text(body, "guideId"), *rules)
+        return ctx.guide.evaluate_many(
+            *(GuideSelection.model_validate(item) for item in body["selections"])
+        )
     if op == "crosswalk/translate":
         if "assertions" in body:
             return ctx.crosswalk.translate(
@@ -310,12 +314,7 @@ def run_deployment(case: WireCase, client: EzClassifyClient) -> object:
             raise _api_error(response)
         return response.json()
     if case.path == "/v1/health":
-        ping = client.ping()
-        assert isinstance(case.response_body, dict)
-        assert ping.engine_version == case.response_body["engineVersion"]
-        assert ping.engine_sha == case.response_body["engineSha"]
-        assert ping.git_tag == case.response_body["gitTag"]
-        return None
+        return client.ping()
     if case.path == "/v1/ctx":
         return client.list_contexts()
     return client.list_context_versions(case.path.rsplit("/", 1)[1])

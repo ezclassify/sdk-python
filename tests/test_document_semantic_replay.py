@@ -93,18 +93,18 @@ def test_canonical_document_semantic_case(case_id: str) -> None:
         _assert_semantic_clause(output, assertion)
 
     if "error" in output:
-        local_error = output["error"]
-        public_error = {
-            "error": local_error["message"],
-            "code": local_error["code"],
-            "detail": local_error["detail"],
-        }
-        status = 422 if local_error["code"] == "NO_ACCESS_POLICY" else 400
-        error = _api_error(httpx.Response(status, json=public_error))
-        assert error.code == local_error["code"]
-        assert error.detail == local_error["detail"]
-        assert error.payload == public_error
-        assert str(error) == f"REST API error {status}: {local_error['message']}"
+        refusal = output["error"]
+        status = {"INVALID_INPUT": 400, "MISSING_COMPONENT": 422, "CONFLICT": 409}[
+            refusal["code"]
+        ]
+        error = _api_error(httpx.Response(status, json=refusal))
+        assert error.code == refusal["code"]
+        assert (
+            error.detail.model_dump(by_alias=True, exclude_unset=True)
+            == refusal["detail"]
+        )
+        assert error.payload == refusal
+        assert str(error) == f"REST API error {status}: {refusal['message']}"
         return
 
     model_type = _success_model(case["operation"])

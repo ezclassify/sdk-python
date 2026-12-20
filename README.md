@@ -247,7 +247,7 @@ print(answer.result.record.result)  # the marking the decision led to, or None
 ```
 
 A decision on a finding the document does not hold raises
-`InvalidInputError` with `detail == "unknown-finding"`. The runtime's other
+`InvalidInputError` with `detail.reason == "unknown-finding"`. The runtime's other
 refusals carry `invalid-document-date`, `invalid-actor` and `invalid-reason`.
 The runtime judges the actor, the document date and the reason, and
 `audit` and `decide` send them as given.
@@ -288,25 +288,28 @@ output, so they take `output_format` alone.
   written alone.
 - `input_format` says what the text is read as: a format id, or a view id, a
   `surface/view` address or one of a view's forms. Leave it out and
-  recognition works it out. `recognition["inputFormat"]` reports what the text
+  recognition works it out. `recognition.input_format` reports what the text
   was read as: the format, or for a scheme that declares surfaces, the
-  `surface/view` address of the view, with `recognition["role"]` saying
+  `surface/view` address of the view, with `recognition.role` saying
   whether it is spelled as a whole or a part.
-- `surface` names which of the scheme's scopes the input is, for a fragment
-  such as a portion. Leave it out and the input is judged as a whole marking.
-- `context` is forwarded to the engine. A role given there, such as
-  `{"role": "part"}`, is the role the marking is judged and written in.
+- `scope` narrows judgment to one scheme scope. Omit it for the complete marking.
+- `role` identifies a whole or a part. Aggregate treats contributors as wholes
+  unless you pass `role="part"`. The combined marking is always a whole.
+- `document` supplies related markings. Passing `MarkingDocument(parts=[])`
+  applies document requirements even if the document contains no parts.
 
 ### Errors and rate limits
 
-Errors raise `EzClassifyClientError` with the HTTP status code when one was
-received, the server's stable `code` and `detail` when it sent them, and the
-parsed error body in `payload`.
+`EzClassifyClientError` carries the HTTP status, machine-readable `code`,
+structured `detail`, `request_id` and parsed `payload` when available.
+Pass `on_response` to the client to receive a `ResponseInfo` for each HTTP
+response, including a successful one.
 
-Requests are closed: the server answers `400` with code `INVALID_INPUT` to a
-query parameter or body field the operation does not declare, and `detail`
-names it, such as `query: scheme`. This client sends only what each operation
-declares.
+An unknown body member is identified by a JSON pointer in `detail.field`.
+An unknown query parameter is named in `detail.parameter`. The SDK rejects
+document text containing an unpaired surrogate before sending it. That
+client-side `InvalidInputError` has code `INVALID_INPUT` and
+`detail.reason == "invalid-unicode"`.
 
 The refusals you are most likely to handle are subclasses of
 `EzClassifyClientError`, so catching the base class still catches them:
@@ -318,7 +321,7 @@ The refusals you are most likely to handle are subclasses of
 - `WorkLimitError`: `413` with code `WORK_LIMIT`, a call that reached the
   deployment's work ceiling. It gets no answer rather than a partial one, and
   `limit` names the limit it reached, such as `input-length` or `sweep`.
-- `GuideNotFoundError`: `404` with code `guide_not_found`, a guide id the
+- `GuideNotFoundError`: `404` with code `NOT_FOUND` and a guide resource, a guide id the
   Context does not hold, a blank one included. The client sends the id as
   given and keeps its cached answers.
 - `ServiceUnavailableError`: `503`, a busy server or a Context source that is

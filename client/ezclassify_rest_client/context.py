@@ -789,22 +789,14 @@ class CtxScheme:
         suggest_for: List[str] | None = None,
         evaluate_conditions: List[str] | None = None,
     ) -> ContextSchemeProcessResult:
-        """Process a marking for someone writing it: the author's call.
+        """Settle the text and chosen facts together as one marking.
 
-        ``marking`` is what was typed and ``assertions`` the facts already
-        chosen. The two are settled together as one marking, which is what a
-        composer sends on each keystroke. Pass an empty ``marking`` with
-        ``assertions`` to process the chosen facts alone.
+        Pass text, assertions, or both. A fix names the errors it clears in
+        ``resolves``. It can leave other errors outstanding. Use the returned
+        error IDs only within this result.
 
-        The result carries everything :meth:`validate` answers, settled the
-        same way, plus what an author needs to correct and finish the marking:
-        the corrections that turn the text into canonical text, in
-        ``recognition["corrections"]``, what was read before repair, and the
-        proposed fixes, each a whole marking the engine has proven. ``renders``
-        holds a rendering for each output named in ``outputs`` and nothing
-        else. ``suggestions_for`` is present only when ``suggest_for`` names
-        categories. A caller that only reads a marking calls :meth:`validate`,
-        and the trace of how the engine got here is :meth:`explain`.
+        The engine returns corrections in ``recognition.corrections``, named
+        outputs in ``renders``, and requested choices in ``suggestions_for``.
 
         Args:
             marking: The marking text, as typed. May be empty when
@@ -822,11 +814,11 @@ class CtxScheme:
             input_format: Optional format the input is written in. For a
                 scheme that declares surfaces, a view id, a ``surface/view``
                 address, or the id of one of a view's forms. Omitted,
-                recognition works it out, and ``recognition["inputFormat"]``
+                recognition works it out, and ``recognition.input_format``
                 reports what the text was read as.
             assertions: Optional facts already chosen, settled together with
                 what ``marking`` states.
-            role: Role of the supplied marking or contributors. Defaults to whole.
+            role: Role of the marking. Omit for a whole.
             document: Related markings. An explicit empty list of parts still
                 applies document requirements.
 
@@ -931,13 +923,12 @@ class CtxScheme:
             input_format: Optional format ``marking`` is written in. For a
                 scheme that declares surfaces, a view id, a ``surface/view``
                 address, or the id of one of a view's forms. Omitted,
-                recognition works it out, and ``recognition["inputFormat"]``
+                recognition works it out, and ``recognition.input_format``
                 reports what the text was read as. It cannot accompany
                 ``assertions``, which carry no text.
-            role: Role of the supplied marking or contributors. Defaults to whole.
+            role: Role of the marking. Omit for a whole.
             document: Related markings. An explicit empty list of parts still
                 applies document requirements.
-
 
         Raises:
             ValueError: Neither or both of ``marking`` and ``assertions`` were
@@ -994,7 +985,7 @@ class CtxScheme:
                 :meth:`process`. Omitted, recognition works it out.
             assertions: Optional facts already chosen, settled together with
                 what ``marking`` states.
-            role: Role of the supplied marking or contributors. Defaults to whole.
+            role: Role of the marking. Omit for a whole.
             document: Related markings. An explicit empty list of parts still
                 applies document requirements.
 
@@ -1050,11 +1041,10 @@ class CtxScheme:
     ) -> ContextSchemeSuggestResult:
         """Picker options for text or stated facts, exactly one of the two.
 
-        How the marking reads and whether it stands are what :meth:`validate`
-        and :meth:`process` answer, and suggest does not repeat them. An
-        author who is processing the marking anyway gets options in the same
-        round trip by naming categories in ``suggest_for`` on
-        :meth:`process`.
+        Until the marking is established, the engine offers establishing
+        choices when available. A missing choice says nothing about which
+        facts the author has already supplied. Use :meth:`process` to get
+        those facts and the requested choices together.
 
         Args:
             marking: Partial marking string to complete. Give this or
@@ -1069,9 +1059,8 @@ class CtxScheme:
             filter: Optional filter string that narrows the suggestions.
             assertions: Stated facts used as the suggestion baseline. Give
                 this or ``marking``, never both. An empty list is a valid input.
-            include_gated: When true, also return concepts the filter would
-                hide because their prerequisites are unmet. Each comes back
-                with ``gated`` set and the ``requires`` ids that unlock it.
+            include_gated: Include conflicting choices marked ``gated``.
+                A choice with a ``requires`` hint remains available.
 
         Raises:
             ValueError: Neither or both inputs were given, or ``input_format``
@@ -1161,9 +1150,9 @@ class CtxScheme:
     ) -> ContextSchemeAggregateResult:
         """Aggregate multiple markings into a single rolled-up marking.
 
-        Every member the aggregate result shares with a validate result means
-        what it means there, ``valid`` and the ``notices`` collected for the
-        rolled-up marking included.
+        Each marking must meet its establishing requirements. The combined
+        whole must also meet ordinary requirements. The scope applies to the
+        combined whole. Contributors are judged in full.
 
         Args:
             markings: Rendered markings to combine.
@@ -1181,7 +1170,7 @@ class CtxScheme:
                 For a scheme that declares surfaces, a view id, a
                 ``surface/view`` address, or the id of one of a view's forms.
                 Omitted, recognition works it out.
-            role: Role of the supplied marking or contributors. Defaults to whole.
+            role: Role of each contributor. Omit for wholes.
             document: The containing whole for part contributors.
         """
         body: Dict[str, Any] = {"markings": markings}
@@ -1204,12 +1193,9 @@ class CtxScheme:
     ) -> ContextSchemeAggregateResult:
         """Aggregate already-parsed assertion sets through the composed scheme.
 
-        The assertion-set counterpart to :meth:`aggregate`: it takes one
-        assertion array per marking, skips the string-parse stage, and runs the
-        rest of the aggregate pipeline identically. Transports marking state
-        losslessly: scope-only assertions and capture values that no rendered
-        string can carry survive the round trip. Sends ``assertionSets`` on the
-        wire (mutually exclusive with the ``inputs`` :meth:`aggregate` sends).
+        Each set supplies one contributor. The engine settles the facts
+        directly, including facts that the chosen output cannot express.
+        The role and requirement checks are the same as for :meth:`aggregate`.
 
         Args:
             assertion_sets: One :class:`Assertion` array per marking to combine.
@@ -1222,7 +1208,7 @@ class CtxScheme:
                 default that writes every other surface's scope beside its
                 own, alone. A named output is written alone.
             scope: Scheme scope to judge. Omit to judge the complete marking.
-            role: Role of the supplied marking or contributors. Defaults to whole.
+            role: Role of each contributor. Omit for wholes.
             document: The containing whole for part contributors.
 
         Returns:
@@ -1253,6 +1239,9 @@ class CtxScheme:
         document: ScanDocumentMarkings | None = None,
     ) -> ContextSchemeScanResult:
         """Scan text for markings.
+
+        Use ``utf8_slice(text, span.start, span.end)`` for a match. An unread
+        mark with ``errors is None`` was discovered but not evaluated.
 
         The optional document supplies a whole and other parts outside the
         text. They determine which parts require markings and are not scanned.
@@ -1309,7 +1298,7 @@ class CtxScheme:
                 id, a ``surface/view`` address, or the id of a form exactly
                 one view names. It selects output only and never narrows what
                 may be read. Omitted, the scheme's default.
-            input_format: Optional format the parent and part markings are
+            input_format: Optional format the whole and part markings are
                 written in. For a scheme that declares surfaces, a view id, a
                 ``surface/view`` address, or the id of one of a view's forms.
                 Omitted, recognition works it out.
