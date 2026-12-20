@@ -35,7 +35,7 @@ from pydantic_core import ValidationError as _PydanticValidationError
 from typing_extensions import Self
 
 if TYPE_CHECKING:
-    from .models import ContextComponent
+    from .models import ContextComponentDescriptor
 
 # True while a caller is building a model with keywords, including every model
 # nested inside it that is built from a plain value. Decoding (model_validate,
@@ -129,7 +129,7 @@ class _ContextDescriptionMixin(_WireModel):
     scheme: Any
 
     @property
-    def layers(self) -> List["ContextComponent"]:
+    def layers(self) -> List["ContextComponentDescriptor"]:
         """The composed scheme's layers in composition order; empty when none."""
         return list(self.scheme.layers or [])
 

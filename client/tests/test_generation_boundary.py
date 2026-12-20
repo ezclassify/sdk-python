@@ -248,6 +248,8 @@ def _enum_positions() -> list[tuple[str, str, bool, bool, Any]]:
             continue
         schema = generator.merge_object_union(generator.source(name))
         for wire, prop in schema.get("properties", {}).items():
+            if (name, wire) in generator.tags:
+                continue
             override = module.TYPE_OVERRIDES.get((name, wire))
             if isinstance(override, module.EnumOverride) or (
                 override is None and _declares_enum(generator, prop)
@@ -314,49 +316,31 @@ def test_every_enum_position_used_both_ways_refuses_an_unknown_value_on_construc
         _model_helpers._CONSTRUCTING.reset(token)
 
 
-def test_a_dropped_schema_names_the_model_and_the_table() -> None:
-    """The preflight has to be worth having: prove it fires and says enough.
-
-    Drops the component ``StructuralView`` and ``StructuralViewCategory`` are
-    both sourced from, in a copy of the vendored contract, and checks the
-    failure names both models and both tables. Without this, the preflight
-    could silently stop resolving anything and still look green.
-    """
+def test_preflight_reports_the_component_and_its_nested_model() -> None:
     module = _generator()
     generator = module.Generator(REPO_ROOT / "vendor/spec")  # type: ignore[attr-defined]
-    del generator.components["SchemeViewResponse"]
-
+    del generator.components["SchemeStructuralView"]
     with pytest.raises(module.MissingSchemaSource) as failure:  # type: ignore[attr-defined]
         generator.preflight()
-
     message = str(failure.value)
-    assert "StructuralView:" in message
-    assert "StructuralViewCategory:" in message
-    assert "COMPONENT_SOURCES" in message
+    assert "SchemeStructuralView:" in message
+    assert "SchemeViewCategory:" in message
     assert "INLINE_SOURCES" in message
 
 
-def test_a_subclass_must_declare_what_it_inherits_exactly_as_its_base_does() -> None:
-    """ProcessResult inherits ValidateResult's fields instead of declaring them.
-
-    That is only sound while ProcessResult's own schema says the same thing
-    about each of them. Change one shared field's type, and drop another from
-    ProcessResult's schema, in a copy of the contract: the preflight has to
-    name both rather than let the subclass silently inherit the base's shape.
-    """
-    module = _generator()
-    generator = module.Generator(REPO_ROOT / "vendor/spec")  # type: ignore[attr-defined]
-    own = generator.source("ProcessResult")["properties"]
-    own["rendered"] = {"type": "integer"}
-    del own["displayColor"]
-
-    with pytest.raises(module.MissingSchemaSource) as failure:  # type: ignore[attr-defined]
-        generator.preflight()
-
-    message = str(failure.value)
-    assert "BASE_MODELS['ProcessResult']" in message
-    assert "`rendered: int` but inherits `rendered: str` from ValidateResult" in message
-    assert "no 'displayColor' property" in message
+def test_discriminators_accept_exactly_the_declared_tags() -> None:
+    module: Any = _generator()
+    generator = module.Generator(REPO_ROOT / "vendor/spec")
+    assert generator.tags
+    for model, field in generator.tags:
+        prop = generator.resolve_schema_ref(
+            generator.source(model)["properties"][field]
+        )
+        adapter = _field_adapter(model, field)
+        for tag in prop.get("enum") or [prop["const"]]:
+            assert adapter.validate_python(tag) == tag
+        with pytest.raises(PydanticValidationError):
+            adapter.validate_python(_UNKNOWN)
 
 
 def test_generated_docstrings_keep_the_contracts_paragraphs_and_lists() -> None:

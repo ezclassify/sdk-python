@@ -29,6 +29,9 @@ from ._deadline import deadline_transport, request_deadline, require_timeout
 from ._response_cache import HeldReads, ResponseCache, Ticket
 from .client import (
     MalformedResponseError,
+    ResponseInfo,
+    InvalidInputError,
+    _notify_response,
     RestClientCredentials,
     _api_error,
     APPLICATION_ID_HEADER,
@@ -69,9 +72,13 @@ from .models import (
     CategoryView,
     ConceptView,
     ContextDescription,
-    CtxAccessRulesResponseBody,
-    CtxCrosswalkDescribeResponseBody,
-    GuideRuleSelection,
+    AccessRules,
+    CrosswalkDescription,
+    GuideSelection,
+    ErrorDetail,
+    MarkingDocument,
+    AggregateDocument,
+    ScanDocumentMarkings,
     FormatView,
     LabelPresetView,
     SchemeScope,
@@ -117,7 +124,7 @@ _Check = Callable[[Dict[str, Any], int], None]
 # request with. Authentication runs before routing, so the runtime cannot say
 # more without revealing which routes exist; a genuine not-found that names
 # the missing thing carries other members and is not this.
-_DENIAL_BODY = {"error": "not_found"}
+_DENIAL_BODY = {"code": "NOT_FOUND", "message": "Not found."}
 
 
 def _refuses_the_caller(response: httpx.Response) -> bool:
@@ -194,6 +201,7 @@ def connect_context(
     headers: Dict[str, str] | None = None,
     credentials: RestClientCredentials | None = None,
     application_id: str | None = None,
+    on_response: Callable[[ResponseInfo], None] | None = None,
     disable_cache: bool = False,
 ) -> "EzClassifyContext":
     """Connect to a named Context and return a bound client.
@@ -241,6 +249,7 @@ def connect_context(
         headers=headers,
         credentials=credentials,
         application_id=application_id,
+        on_response=on_response,
         disable_cache=disable_cache,
     )
     try:
@@ -322,6 +331,7 @@ class EzClassifyContext:
         headers: Dict[str, str] | None = None,
         credentials: RestClientCredentials | None = None,
         application_id: str | None = None,
+        on_response: Callable[[ResponseInfo], None] | None = None,
         disable_cache: bool = False,
     ) -> None:
         if not context_id or not context_id.strip() or context_id in {".", ".."}:
@@ -352,6 +362,7 @@ class EzClassifyContext:
             request_headers["x-ezclassify-context-token"] = (
                 resolved_credentials.context_token
             )
+        self._on_response = on_response
         self._client = httpx.Client(
             base_url=self._base,
             timeout=self._timeout,
@@ -695,6 +706,7 @@ class EzClassifyContext:
                     response = self._client.post(path, json=body, params=params)
                 else:
                     response = self._client.get(path, params=params)
+            _notify_response(self._on_response, response)
             self._capture(response, cached, held)
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
@@ -765,14 +777,14 @@ class CtxScheme:
 
     def process(
         self,
-        marking: str,
+        marking: str | None = None,
         *,
         output_format: str | None = None,
-        surface: str | None = None,
+        scope: str | None = None,
         input_format: str | None = None,
         assertions: List[Assertion] | None = None,
-        context: Dict[str, Any] | None = None,
-        parts: List[str] | None = None,
+        role: Literal["whole", "part"] | None = None,
+        document: MarkingDocument | None = None,
         outputs: List[str] | None = None,
         suggest_for: List[str] | None = None,
         evaluate_conditions: List[str] | None = None,
@@ -806,9 +818,7 @@ class CtxScheme:
                 writes in its default view for the marking's role, or the one
                 default that writes every other surface's scope beside its
                 own, alone. A named output is written alone.
-            surface: Optional validation surface, named with one of the
-                scheme's scope ids. Omitted, the marking is evaluated as a
-                whole.
+            scope: Scheme scope to judge. Omit to judge the complete marking.
             input_format: Optional format the input is written in. For a
                 scheme that declares surfaces, a view id, a ``surface/view``
                 address, or the id of one of a view's forms. Omitted,
@@ -816,21 +826,10 @@ class CtxScheme:
                 reports what the text was read as.
             assertions: Optional facts already chosen, settled together with
                 what ``marking`` states.
-            context: Optional processing context, forwarded verbatim to the
-                engine. ``{"role": "part", "partOf": {"rendered": ...}}``
-                marks the input as a portion of the given whole marking. A
-                role given here is the role the marking is judged and written
-                in. Omitted, the role is the one recognition decides for the
-                text, reported in ``recognition["role"]``, and a marking with
-                no role is written as a whole.
-            parts: Part markings the whole must cover. The whole is judged as
-                covering them: a part it does not cover is an error, and so is
-                a part that does not read as a marking. Every rank floor and
-                every proposed fix is worked out against the whole and these
-                parts together, so a raise never lands below what a part
-                needs. Each entry is a marking in one of the scheme's part
-                formats, or any format the scheme reads. Empty or absent, the
-                whole stands alone.
+            role: Role of the supplied marking or contributors. Defaults to whole.
+            document: Related markings. An explicit empty list of parts still
+                applies document requirements.
+
             outputs: Outputs to write into ``renders``, each spelled exactly as
                 a key of ``renders`` is: ``surface/view`` for a scheme that
                 declares surfaces, a format id otherwise. Omitted or empty,
@@ -842,13 +841,19 @@ class CtxScheme:
                 suggested and ``suggestions_for`` is ``None``. A category the
                 scheme does not declare is refused.
         """
-        body: Dict[str, Any] = {"input": marking}
+        if marking is None and assertions is None:
+            raise ValueError("provide marking, assertions or both")
+        if marking is None and input_format is not None:
+            raise ValueError("input_format is only valid with marking text")
+        body: Dict[str, Any] = {}
+        _put_if_set(body, "marking", marking)
         _put_if_set(body, "inputFormat", input_format)
         _put_if_set(body, "outputFormat", output_format)
-        _put_if_set(body, "surface", surface)
+        _put_if_set(body, "scope", scope)
         _put_assertions_if_set(body, assertions)
-        _put_value_if_set(body, "context", context)
-        _put_value_if_set(body, "parts", parts)
+        _put_if_set(body, "role", role)
+        if document is not None:
+            body["document"] = _wire_object(document, MarkingDocument)
         _put_value_if_set(body, "outputs", outputs)
         _put_value_if_set(body, "suggestFor", suggest_for)
         _put_value_if_set(body, "evaluateConditions", evaluate_conditions)
@@ -860,13 +865,13 @@ class CtxScheme:
     @overload
     def validate(
         self,
-        marking: str,
+        marking: str | None = None,
         *,
         output_format: str | None = None,
-        surface: str | None = None,
+        scope: str | None = None,
         input_format: str | None = None,
-        context: Dict[str, Any] | None = None,
-        parts: List[str] | None = None,
+        role: Literal["whole", "part"] | None = None,
+        document: MarkingDocument | None = None,
     ) -> ContextSchemeValidateResult: ...
 
     @overload
@@ -875,9 +880,9 @@ class CtxScheme:
         *,
         assertions: List[Assertion],
         output_format: str | None = None,
-        surface: str | None = None,
-        context: Dict[str, Any] | None = None,
-        parts: List[str] | None = None,
+        scope: str | None = None,
+        role: Literal["whole", "part"] | None = None,
+        document: MarkingDocument | None = None,
     ) -> ContextSchemeValidateResult: ...
 
     def validate(
@@ -886,10 +891,10 @@ class CtxScheme:
         *,
         assertions: List[Assertion] | None = None,
         output_format: str | None = None,
-        surface: str | None = None,
+        scope: str | None = None,
         input_format: str | None = None,
-        context: Dict[str, Any] | None = None,
-        parts: List[str] | None = None,
+        role: Literal["whole", "part"] | None = None,
+        document: MarkingDocument | None = None,
     ) -> ContextSchemeValidateResult:
         """Judge a marking for someone reading it: the reader's call.
 
@@ -922,27 +927,17 @@ class CtxScheme:
                 writes in its default view for the marking's role, or the one
                 default that writes every other surface's scope beside its
                 own, alone. A named output is written alone.
-            surface: Optional validation surface, named with one of the
-                scheme's scope ids. Omitted, the marking is evaluated as a
-                whole.
+            scope: Scheme scope to judge. Omit to judge the complete marking.
             input_format: Optional format ``marking`` is written in. For a
                 scheme that declares surfaces, a view id, a ``surface/view``
                 address, or the id of one of a view's forms. Omitted,
                 recognition works it out, and ``recognition["inputFormat"]``
                 reports what the text was read as. It cannot accompany
                 ``assertions``, which carry no text.
-            context: Optional processing context, forwarded verbatim to the
-                engine. ``{"role": "part", "partOf": {"rendered": ...}}``
-                marks the input as a portion of the given whole marking. A
-                role given here is the role the marking is judged and written
-                in. Omitted, the role is the one recognition decides for the
-                text, reported in ``recognition["role"]``, and a marking with
-                no role is written as a whole.
-            parts: Part markings the whole must cover. The whole is judged as
-                covering them: a part it does not cover is an error, and so is
-                a part that does not read as a marking. Each entry is a
-                marking in one of the scheme's part formats, or any format the
-                scheme reads. Empty or absent, the whole stands alone.
+            role: Role of the supplied marking or contributors. Defaults to whole.
+            document: Related markings. An explicit empty list of parts still
+                applies document requirements.
+
 
         Raises:
             ValueError: Neither or both of ``marking`` and ``assertions`` were
@@ -953,25 +948,26 @@ class CtxScheme:
         if assertions is not None and input_format is not None:
             raise ValueError("input_format is only valid with marking text")
         body: Dict[str, Any] = {}
-        _put_if_set(body, "input", marking)
+        _put_if_set(body, "marking", marking)
         _put_assertions_if_set(body, assertions)
         _put_if_set(body, "inputFormat", input_format)
         _put_if_set(body, "outputFormat", output_format)
-        _put_if_set(body, "surface", surface)
-        _put_value_if_set(body, "context", context)
-        _put_value_if_set(body, "parts", parts)
+        _put_if_set(body, "scope", scope)
+        _put_if_set(body, "role", role)
+        if document is not None:
+            body["document"] = _wire_object(document, MarkingDocument)
         return self._post("scheme/validate", body, ContextSchemeValidateResult)
 
     def explain(
         self,
-        marking: str,
+        marking: str | None = None,
         *,
         output_format: str | None = None,
-        surface: str | None = None,
+        scope: str | None = None,
         input_format: str | None = None,
         assertions: List[Assertion] | None = None,
-        context: Dict[str, Any] | None = None,
-        parts: List[str] | None = None,
+        role: Literal["whole", "part"] | None = None,
+        document: MarkingDocument | None = None,
     ) -> ContextSchemeExplainResult:
         """Explain, step by step, how the server settles a marking.
 
@@ -993,34 +989,38 @@ class CtxScheme:
                 writes in its default view for the marking's role, or the one
                 default that writes every other surface's scope beside its
                 own, alone. A named output is written alone.
-            surface: Optional validation surface, named with one of the
-                scheme's scope ids. Omitted, the marking is evaluated as a
-                whole.
+            scope: Scheme scope to judge. Omit to judge the complete marking.
             input_format: Optional format the input is written in, as on
                 :meth:`process`. Omitted, recognition works it out.
             assertions: Optional facts already chosen, settled together with
                 what ``marking`` states.
-            context: Optional processing context, forwarded verbatim to the
-                engine, as on :meth:`process`.
-            parts: Part markings the whole must cover, judged as on
-                :meth:`process`.
+            role: Role of the supplied marking or contributors. Defaults to whole.
+            document: Related markings. An explicit empty list of parts still
+                applies document requirements.
+
         """
-        body: Dict[str, Any] = {"input": marking}
+        if marking is None and assertions is None:
+            raise ValueError("provide marking, assertions or both")
+        if marking is None and input_format is not None:
+            raise ValueError("input_format is only valid with marking text")
+        body: Dict[str, Any] = {}
+        _put_if_set(body, "marking", marking)
         _put_if_set(body, "inputFormat", input_format)
         _put_if_set(body, "outputFormat", output_format)
-        _put_if_set(body, "surface", surface)
+        _put_if_set(body, "scope", scope)
         _put_assertions_if_set(body, assertions)
-        _put_value_if_set(body, "context", context)
-        _put_value_if_set(body, "parts", parts)
+        _put_if_set(body, "role", role)
+        if document is not None:
+            body["document"] = _wire_object(document, MarkingDocument)
         return self._post("scheme/explain", body, ContextSchemeExplainResult)
 
     @overload
     def suggest(
         self,
-        partial: str,
+        marking: str | None = None,
         *,
         output_format: str | None = None,
-        surface: str | None = None,
+        scope: str | None = None,
         input_format: str | None = None,
         filter: str | None = None,
         include_gated: bool | None = None,
@@ -1032,17 +1032,17 @@ class CtxScheme:
         *,
         assertions: List[Assertion],
         output_format: str | None = None,
-        surface: str | None = None,
+        scope: str | None = None,
         filter: str | None = None,
         include_gated: bool | None = None,
     ) -> ContextSchemeSuggestResult: ...
 
     def suggest(
         self,
-        partial: str | None = None,
+        marking: str | None = None,
         *,
         output_format: str | None = None,
-        surface: str | None = None,
+        scope: str | None = None,
         input_format: str | None = None,
         filter: str | None = None,
         assertions: List[Assertion] | None = None,
@@ -1057,20 +1057,18 @@ class CtxScheme:
         :meth:`process`.
 
         Args:
-            partial: Partial marking string to complete. Give this or
+            marking: Partial marking string to complete. Give this or
                 ``assertions``, never both. Empty text is a valid input.
             output_format: Optional format the suggestion previews are
                 rendered in: a format id, or for a scheme that declares
                 surfaces a view id, a ``surface/view`` address, or the id of
                 a form exactly one view names.
-            surface: Optional validation surface, named with one of the
-                scheme's scope ids. Omitted, the marking is evaluated as a
-                whole.
+            scope: Scheme scope to judge. Omit to judge the complete marking.
             input_format: Optional format the input is written in. Omitted,
                 recognition works it out. It cannot accompany facts.
             filter: Optional filter string that narrows the suggestions.
             assertions: Stated facts used as the suggestion baseline. Give
-                this or ``partial``, never both. An empty list is a valid input.
+                this or ``marking``, never both. An empty list is a valid input.
             include_gated: When true, also return concepts the filter would
                 hide because their prerequisites are unmet. Each comes back
                 with ``gated`` set and the ``requires`` ids that unlock it.
@@ -1079,15 +1077,15 @@ class CtxScheme:
             ValueError: Neither or both inputs were given, or ``input_format``
                 accompanies facts.
         """
-        if (partial is None) == (assertions is None):
-            raise ValueError("provide exactly one of partial or assertions")
+        if (marking is None) == (assertions is None):
+            raise ValueError("provide exactly one of marking or assertions")
         if assertions is not None and input_format is not None:
-            raise ValueError("input_format is only valid with partial text")
+            raise ValueError("input_format is only valid with marking text")
         body: Dict[str, Any] = {}
-        _put_if_set(body, "input", partial)
+        _put_if_set(body, "marking", marking)
         _put_if_set(body, "inputFormat", input_format)
         _put_if_set(body, "outputFormat", output_format)
-        _put_if_set(body, "surface", surface)
+        _put_if_set(body, "scope", scope)
         _put_if_set(body, "filter", filter)
         _put_assertions_if_set(body, assertions)
         _put_value_if_set(body, "includeGated", include_gated)
@@ -1099,13 +1097,12 @@ class CtxScheme:
         category_ids: List[str],
         *,
         output_format: str | None = None,
-        surface: str | None = None,
+        scope: str | None = None,
     ) -> ContextSchemeSuggestForCategoriesResult:
         """Picker options for several categories in one round trip.
 
-        Each category is answered as if its own assertions were not present,
-        so a form can offer every alternative for a field that is already
-        set. The result is a map from category id to that category's options,
+        The engine checks establishing requirements on the settled marking
+        before setting aside choices to suggest replacements. The result is a map from category id to that category's options,
         the same map :meth:`process` returns in ``suggestions_for`` when
         ``suggest_for`` names the categories.
 
@@ -1116,9 +1113,7 @@ class CtxScheme:
                 rendered in: a format id, or for a scheme that declares
                 surfaces a view id, a ``surface/view`` address, or the id of
                 a form exactly one view names.
-            surface: Optional suggestion surface, named with one of the
-                scheme's scope ids. It restricts the options to the concepts
-                and categories that surface owns.
+            scope: Scheme scope to judge. Omit to judge the complete marking.
 
         Raises:
             MalformedResponseError: The answer leaves out a category the
@@ -1129,7 +1124,7 @@ class CtxScheme:
             "categoryIds": category_ids,
         }
         _put_if_set(body, "outputFormat", output_format)
-        _put_if_set(body, "surface", surface)
+        _put_if_set(body, "scope", scope)
         operation = self._ctx._describe("scheme/suggest-for-categories")
 
         def answers_every_category(decoded: Dict[str, Any], status: int) -> None:
@@ -1159,9 +1154,10 @@ class CtxScheme:
         markings: List[str],
         *,
         output_format: str | None = None,
-        surface: str | None = None,
+        scope: str | None = None,
         input_format: str | None = None,
-        context: Dict[str, Any] | None = None,
+        role: Literal["whole", "part"] | None = None,
+        document: AggregateDocument | None = None,
     ) -> ContextSchemeAggregateResult:
         """Aggregate multiple markings into a single rolled-up marking.
 
@@ -1180,23 +1176,21 @@ class CtxScheme:
                 for a whole marking, since a rollup is a whole, or the one
                 default that writes every other surface's scope beside its
                 own, alone. A named output is written alone.
-            surface: Optional validation surface of the rollup, named with
-                one of the scheme's scope ids. It names what the combined
-                marking is, not what any one input was. Omitted, the rollup is
-                evaluated as a whole marking.
+            scope: Scheme scope to judge. Omit to judge the complete marking.
             input_format: Optional format the input markings are written in.
                 For a scheme that declares surfaces, a view id, a
                 ``surface/view`` address, or the id of one of a view's forms.
                 Omitted, recognition works it out.
-            context: Optional processing context, forwarded verbatim to the
-                engine. A role given here describes the markings the rollup
-                reads; the rollup itself is a whole and is written as one.
+            role: Role of the supplied marking or contributors. Defaults to whole.
+            document: The containing whole for part contributors.
         """
-        body: Dict[str, Any] = {"inputs": markings}
+        body: Dict[str, Any] = {"markings": markings}
         _put_if_set(body, "inputFormat", input_format)
         _put_if_set(body, "outputFormat", output_format)
-        _put_if_set(body, "surface", surface)
-        _put_value_if_set(body, "context", context)
+        _put_if_set(body, "scope", scope)
+        _put_if_set(body, "role", role)
+        if document is not None:
+            body["document"] = _wire_object(document, AggregateDocument)
         return self._post("scheme/aggregate", body, ContextSchemeAggregateResult)
 
     def aggregate_assertions(
@@ -1204,8 +1198,9 @@ class CtxScheme:
         assertion_sets: List[List[Assertion]],
         *,
         output_format: str | None = None,
-        surface: str | None = None,
-        context: Dict[str, Any] | None = None,
+        scope: str | None = None,
+        role: Literal["whole", "part"] | None = None,
+        document: AggregateDocument | None = None,
     ) -> ContextSchemeAggregateResult:
         """Aggregate already-parsed assertion sets through the composed scheme.
 
@@ -1226,13 +1221,9 @@ class CtxScheme:
                 for a whole marking, since a rollup is a whole, or the one
                 default that writes every other surface's scope beside its
                 own, alone. A named output is written alone.
-            surface: Optional validation surface of the rollup, named with
-                one of the scheme's scope ids. Selecting a surface limits
-                unconditional category checks to that surface. Conditional
-                whole requirements always apply to the rollup.
-            context: Optional processing context, forwarded verbatim to the
-                engine. A role given here describes the markings the rollup
-                reads; the rollup itself is a whole and is written as one.
+            scope: Scheme scope to judge. Omit to judge the complete marking.
+            role: Role of the supplied marking or contributors. Defaults to whole.
+            document: The containing whole for part contributors.
 
         Returns:
             A :class:`ContextSchemeAggregateResult` whose ``result`` field
@@ -1247,8 +1238,10 @@ class CtxScheme:
             ]
         }
         _put_if_set(body, "outputFormat", output_format)
-        _put_if_set(body, "surface", surface)
-        _put_value_if_set(body, "context", context)
+        _put_if_set(body, "scope", scope)
+        _put_if_set(body, "role", role)
+        if document is not None:
+            body["document"] = _wire_object(document, AggregateDocument)
         return self._post("scheme/aggregate", body, ContextSchemeAggregateResult)
 
     def scan(
@@ -1257,51 +1250,18 @@ class CtxScheme:
         *,
         output_format: str | None = None,
         input_format: str | None = None,
-        whole: str | None = None,
-        parts: List[str] | None = None,
+        document: ScanDocumentMarkings | None = None,
     ) -> ContextSchemeScanResult:
-        """Scan free text for markings recognized by the context's scheme.
+        """Scan text for markings.
 
-        Each match's ``result`` is what :meth:`validate` answers for that
-        marking, read in the role it was found in. A scan reads documents and
-        does not author them, so a match carries no fix paths; to correct one
-        region, process that region. ``type`` is the output the match's
-        ``rendered`` is written in when no ``output_format`` is named: for a
-        scheme that declares surfaces, usually the ``surface/view`` address
-        of the view it was read as, otherwise the default for its ``role``.
-
-        ``unmarked`` lists the spans of ``text`` no part marking governs, only
-        where the scheme requires a part marking for the document. When
-        ``text`` is one piece of a larger document, such as one field of a
-        form, pass the markings the rest of the document carries as ``whole``
-        and ``parts``: they decide whether a part marking is required, and are
-        not scanned themselves.
-
-        Args:
-            text: Free text to scan for markings.
-            output_format: Optional output each match is rendered back in: a
-                format id, or for a scheme that declares surfaces a view id,
-                a ``surface/view`` address, or the id of a form exactly one
-                view names. It selects output only and never narrows what
-                may be read. Omitted, each match is written as its ``type``
-                says.
-            input_format: Optional format the markings in the text are written
-                in. For a scheme that declares surfaces, a view id, a
-                ``surface/view`` address, or the id of one of a view's forms.
-                Omitted, recognition works it out.
-            whole: Optional whole marking the document carries outside
-                ``text``, in any format the scheme reads a whole in.
-            parts: Optional part markings the document holds outside
-                ``text``. Omitting both means ``text`` is the whole document.
+        The optional document supplies a whole and other parts outside the
+        text. They determine which parts require markings and are not scanned.
         """
         body: Dict[str, Any] = {"text": text}
         _put_if_set(body, "inputFormat", input_format)
         _put_if_set(body, "outputFormat", output_format)
-        if whole is not None or parts is not None:
-            document: Dict[str, Any] = {}
-            _put_if_set(document, "whole", whole)
-            _put_value_if_set(document, "parts", parts)
-            body["document"] = document
+        if document is not None:
+            body["document"] = _wire_object(document, ScanDocumentMarkings)
         return self._post("scheme/scan", body, ContextSchemeScanResult)
 
     def render(
@@ -1333,17 +1293,17 @@ class CtxScheme:
 
     def check_coverage(
         self,
-        children: List[str],
-        parent: str,
+        whole: str,
+        parts: List[str],
         *,
         output_format: str | None = None,
         input_format: str | None = None,
     ) -> ContextSchemeCoverageResult:
-        """Report whether a set of child markings is covered by a parent marking.
+        """Report whether the whole covers its parts.
 
         Args:
-            children: Part markings to test.
-            parent: Whole marking the parts are tested against.
+            whole: The marking that must cover the parts.
+            parts: Part markings to test.
             output_format: Optional output markings in the report are written
                 in: a format id, or for a scheme that declares surfaces a view
                 id, a ``surface/view`` address, or the id of a form exactly
@@ -1354,7 +1314,7 @@ class CtxScheme:
                 ``surface/view`` address, or the id of one of a view's forms.
                 Omitted, recognition works it out.
         """
-        body: Dict[str, Any] = {"children": children, "parent": parent}
+        body: Dict[str, Any] = {"whole": whole, "parts": parts}
         _put_if_set(body, "inputFormat", input_format)
         _put_if_set(body, "outputFormat", output_format)
         return self._post("scheme/check-coverage", body, ContextSchemeCoverageResult)
@@ -1656,30 +1616,19 @@ class CtxGuide:
         ``guide_id`` goes out as given. A guide the Context does not hold, a
         blank one included, raises :class:`GuideNotFoundError`.
         """
-        return self._ctx._post(
-            "guide/evaluate",
-            {"guideId": guide_id, "selectedRuleIds": list(rule_ids)},
-            ContextGuideEvaluationResult,
+        return self.evaluate_many(
+            GuideSelection(guide_id=guide_id, rule_ids=list(rule_ids))
         )
 
     def evaluate_many(
-        self, *selections: GuideRuleSelection
+        self, *selections: GuideSelection
     ) -> ContextGuideEvaluationResult:
-        """Roll up rules selected from several guides.
+        """Evaluate one selection per guide, including explicitly empty groups.
 
-        Each selection names the guide that holds its rule, so two guides
-        that use the same rule id hold two rules. Each guide evaluates the
-        rules selected from it, with its own dependencies and overrides, and
-        the outcomes are rolled up per target scheme.
-
-        Each ``guide_id`` and ``rule_id`` goes out as given. A guide the
-        Context does not hold, a blank one included, raises
-        :class:`GuideNotFoundError`.
+        Rule ids are local to their guide. Each target scheme receives its
+        own combined marking.
         """
-        wire = [
-            {"guideId": selection.guide_id, "ruleId": selection.rule_id}
-            for selection in selections
-        ]
+        wire = [_wire_object(selection, GuideSelection) for selection in selections]
         return self._ctx._post(
             "guide/evaluate", {"selections": wire}, ContextGuideEvaluationResult
         )
@@ -1707,27 +1656,27 @@ class CtxAccess:
 
     def check(
         self,
-        data_assertions: List[Assertion],
+        assertions: List[Assertion],
         user_attributes: Dict[str, Any],
         *,
-        context: Dict[str, Any] | None = None,
+        environment: Dict[str, Any] | None = None,
     ) -> ContextAccessDecisionResult:
         """Check whether a subject's user attributes satisfy the context's access policy.
 
         Args:
-            data_assertions: The target's assertions.
+            assertions: The target's assertions.
             user_attributes: The subject's attributes, interpreted by the
                 access policy.
-            context: Optional comparison data the marking does not carry,
+            environment: Optional comparison data the marking does not carry,
                 such as distribution organizations. When decision audit is
                 enabled, the deployment names the user and resource ids it
                 requires in here.
         """
         body: Dict[str, Any] = {
-            "assertions": [_assertion_to_wire(a) for a in data_assertions],
+            "assertions": [_assertion_to_wire(a) for a in assertions],
             "userAttributes": user_attributes,
         }
-        _put_value_if_set(body, "context", context)
+        _put_value_if_set(body, "environment", environment)
         return self._ctx._post("access/check", body, ContextAccessDecisionResult)
 
     def check_by_marking(
@@ -1735,7 +1684,8 @@ class CtxAccess:
         marking: str,
         user_attributes: Dict[str, Any],
         *,
-        context: Dict[str, Any] | None = None,
+        assertions: List[Assertion] | None = None,
+        environment: Dict[str, Any] | None = None,
     ) -> ContextAccessDecisionResult:
         """Check access from a marking string; the server extracts data assertions.
 
@@ -1743,11 +1693,13 @@ class CtxAccess:
             marking: The target marking, parsed through the bound scheme.
             user_attributes: The subject's attributes, interpreted by the
                 access policy.
-            context: Optional comparison data the marking does not carry; see
+            assertions: List[Assertion] | None = None,
+        environment: Optional comparison data the marking does not carry; see
                 :meth:`check`.
         """
         body: Dict[str, Any] = {"marking": marking, "userAttributes": user_attributes}
-        _put_value_if_set(body, "context", context)
+        _put_assertions_if_set(body, assertions)
+        _put_value_if_set(body, "environment", environment)
         return self._ctx._post("access/check", body, ContextAccessDecisionResult)
 
     def describe_requirements(
@@ -1766,9 +1718,9 @@ class CtxAccess:
             "access/describe-requirements", body, ContextAccessRequirementsResult
         )
 
-    def rules(self) -> CtxAccessRulesResponseBody:
+    def rules(self) -> AccessRules:
         """Describe every access rule declared by the bound Context."""
-        return self._ctx._get("access/rules", CtxAccessRulesResponseBody)
+        return self._ctx._get("access/rules", AccessRules)
 
 
 class CtxCrosswalk:
@@ -1777,7 +1729,7 @@ class CtxCrosswalk:
     def __init__(self, ctx: EzClassifyContext) -> None:
         self._ctx = ctx
 
-    def describe(self) -> CtxCrosswalkDescribeResponseBody:
+    def describe(self) -> CrosswalkDescription:
         """Describe every crosswalk the bound Context holds, in declaration order.
 
         Each crosswalk names its source and target by the scheme selectors
@@ -1789,7 +1741,7 @@ class CtxCrosswalk:
         empty when the Context declares none. The answer goes through the
         response cache like :meth:`CtxAccess.rules`.
         """
-        return self._ctx._get("crosswalk/describe", CtxCrosswalkDescribeResponseBody)
+        return self._ctx._get("crosswalk/describe", CrosswalkDescription)
 
     # One overload per source spelling, as on CtxScheme.validate.
     @overload
@@ -1844,6 +1796,14 @@ class CtxDocument:
         actor: GuideActor | Dict[str, Any] | None,
     ) -> Dict[str, Any]:
         """Build the request body the audit and the decision share."""
+        try:
+            text.encode("utf-8")
+        except UnicodeEncodeError as exc:
+            raise InvalidInputError(
+                "Document text contains an unpaired surrogate.",
+                code="INVALID_INPUT",
+                detail=ErrorDetail(reason="invalid-unicode", field="/text"),
+            ) from exc
         body: Dict[str, Any] = {"text": text}
         if guide_determinations is not None:
             body["guideDeterminations"] = _wire_object(

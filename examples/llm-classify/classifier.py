@@ -26,7 +26,7 @@ from typing import Protocol
 
 from ezclassify_rest_client import (
     AggregateResult,
-    AuditPart,
+    DocumentPartAssessment,
     DocumentAuditReport,
     ValidationError,
 )
@@ -52,12 +52,12 @@ class ClassifyResult:
     aggregate: AggregateResult | None
 
 
-def valid_parts(audit: DocumentAuditReport) -> list[AuditPart]:
+def valid_parts(audit: DocumentAuditReport) -> list[DocumentPartAssessment]:
     """Return the parts the audit judged valid, in document order."""
     return [part for part in audit.parts if part.validation.valid]
 
 
-def invalid_parts(audit: DocumentAuditReport) -> list[AuditPart]:
+def invalid_parts(audit: DocumentAuditReport) -> list[DocumentPartAssessment]:
     """Return the parts the audit judged not valid, in document order."""
     return [part for part in audit.parts if not part.validation.valid]
 

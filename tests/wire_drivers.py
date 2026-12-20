@@ -21,7 +21,7 @@ from ezclassify_rest_client import (
     Assertion,
     GuideActor,
     GuideFindingDetermination,
-    GuideRuleSelection,
+    GuideSelection,
 )
 
 from .wire_corpus import WireCase
@@ -260,10 +260,7 @@ def run_context(case: WireCase, ctx: EzClassifyContext) -> object:
     if op == "guide/evaluate":
         if "selections" in body:
             return ctx.guide.evaluate_many(
-                *(
-                    GuideRuleSelection.model_validate(item)
-                    for item in body["selections"]
-                )
+                *(GuideSelection.model_validate(item) for item in body["selections"])
             )
         rules = _strings(body, "selectedRuleIds")
         assert rules is not None

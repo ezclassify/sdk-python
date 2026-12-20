@@ -1,22 +1,4 @@
-"""Request-shape gate.
-
-Every client call that sends a body is driven through the real client with
-every optional argument supplied, and the body it puts on the wire is validated
-against that operation's request schema in the vendored contract
-(``vendor/spec/openapi.yaml``). The request schemas close their objects
-(``additionalProperties: false``), so a field the contract renamed or removed
-fails here instead of as a 400 from a live server.
-
-Requests are closed in the query too: the server answers 400 to a query
-parameter the operation does not declare. Every call is therefore also checked
-for the query it sends, which must be exactly what the operation declares once
-every optional argument is supplied. Scheme calls go through a scheme view, so
-the scheme's key is part of what they supply.
-
-This exists because the failure it catches is invisible to the rest of the
-suite: when a request field is renamed in the contract, a method that keeps
-sending the former name still passes a test that asserts that same name.
-"""
+"""Verify each client operation against its request body and query schemas."""
 
 from __future__ import annotations
 
@@ -33,9 +15,13 @@ import yaml
 
 from ezclassify_rest_client import EzClassifyClient, EzClassifyContext
 from ezclassify_rest_client import (
+    AggregateDocument,
+    MarkingInput,
+    MarkingDocument,
+    ScanDocumentMarkings,
     Assertion,
     GuideDeterminationInput,
-    GuideRuleSelection,
+    GuideSelection,
     GuideActor,
     GuideFindingDetermination,
 )
@@ -216,6 +202,19 @@ class OpenApiRequestSchemas:
             elif keyword == "const":
                 if not _json_equal(argument, value):
                     errors.append(f"{at}: {_show(value)} is not {_show(argument)}")
+            elif keyword == "dependentRequired":
+                if isinstance(value, dict):
+                    for key, names in argument.items():
+                        if key in value:
+                            for name in names:
+                                if name not in value:
+                                    errors.append(f"{at}: {key} requires {name}")
+            elif keyword == "minimum":
+                if type(value) in (int, float) and value < argument:
+                    errors.append(f"{at}: expected at least {argument}")
+            elif keyword == "minProperties":
+                if isinstance(value, dict) and len(value) < argument:
+                    errors.append(f"{at}: expected at least {argument} properties")
             elif keyword == "required":
                 if isinstance(value, dict):
                     for name in argument:
@@ -367,7 +366,7 @@ _DETERMINATIONS = GuideDeterminationInput(
 
 _ACTOR = GuideActor(id="reviewer-1", name="A. Reviewer, Program Analyst")
 
-_PART_OF = {"role": "part", "partOf": {"rendered": "H//A"}}
+_PART_OF = MarkingDocument(whole=MarkingInput(marking="H//A"))
 
 # One case per client call that sends a body, keyed by a readable name. Each
 # supplies every optional argument the call takes, so the whole option surface
@@ -379,11 +378,11 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
         lambda c: c.schemes.get("acme").process(
             "H//A",
             output_format="banner",
-            surface="portion",
+            scope="portion",
             input_format="portion",
             assertions=[_LEVEL],
-            context=_PART_OF,
-            parts=["A"],
+            role="part",
+            document=_PART_OF,
             outputs=["marking/banner", "marking/portion"],
             evaluate_conditions=["when-restricted"],
             suggest_for=["level"],
@@ -396,10 +395,10 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
         lambda c: c.schemes.get("acme").validate(
             "H//A",
             output_format="banner",
-            surface="portion",
+            scope="portion",
             input_format="portion",
-            context=_PART_OF,
-            parts=["A"],
+            role="part",
+            document=_PART_OF,
         ),
     ),
     "scheme.validate-facts": (
@@ -407,9 +406,9 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
         lambda c: c.schemes.get("acme").validate(
             assertions=[_LEVEL],
             output_format="banner",
-            surface="portion",
-            context=_PART_OF,
-            parts=["A"],
+            scope="portion",
+            role="part",
+            document=_PART_OF,
         ),
     ),
     "scheme.explain": (
@@ -417,11 +416,11 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
         lambda c: c.schemes.get("acme").explain(
             "H//A",
             output_format="banner",
-            surface="portion",
+            scope="portion",
             input_format="portion",
             assertions=[_LEVEL],
-            context=_PART_OF,
-            parts=["A"],
+            role="part",
+            document=_PART_OF,
         ),
     ),
     "scheme.suggest": (
@@ -429,7 +428,7 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
         lambda c: c.schemes.get("acme").suggest(
             "H//",
             output_format="banner",
-            surface="portion",
+            scope="portion",
             input_format="portion",
             filter="hi",
             include_gated=True,
@@ -440,7 +439,7 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
         lambda c: c.schemes.get("acme").suggest(
             assertions=[_LEVEL],
             output_format="banner",
-            surface="portion",
+            scope="portion",
             filter="hi",
             include_gated=True,
         ),
@@ -448,7 +447,7 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
     "scheme.suggest-for-categories": (
         "scheme/suggest-for-categories",
         lambda c: c.schemes.get("acme").suggest_for_categories(
-            [_LEVEL], ["level", "audience"], output_format="banner", surface="portion"
+            [_LEVEL], ["level", "audience"], output_format="banner", scope="portion"
         ),
     ),
     "scheme.aggregate": (
@@ -456,15 +455,20 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
         lambda c: c.schemes.get("acme").aggregate(
             ["H", "L"],
             output_format="banner",
-            surface="portion",
+            scope="portion",
             input_format="portion",
-            context=_PART_OF,
+            role="part",
+            document=AggregateDocument(whole=_PART_OF.whole),
         ),
     ),
     "scheme.aggregate-assertions": (
         "scheme/aggregate",
         lambda c: c.schemes.get("acme").aggregate_assertions(
-            [[_LEVEL]], output_format="banner", surface="portion", context=_PART_OF
+            [[_LEVEL]],
+            output_format="banner",
+            scope="portion",
+            role="part",
+            document=AggregateDocument(whole=_PART_OF.whole),
         ),
     ),
     "scheme.scan": (
@@ -473,8 +477,7 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
             "text H text",
             output_format="banner",
             input_format="portion",
-            whole="H",
-            parts=["A"],
+            document=ScanDocumentMarkings(whole=MarkingInput(marking="H"), parts=["A"]),
         ),
     ),
     "scheme.render": (
@@ -486,7 +489,7 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
     "scheme.check-coverage": (
         "scheme/check-coverage",
         lambda c: c.schemes.get("acme").check_coverage(
-            ["L"], "H", output_format="banner", input_format="portion"
+            "H", ["L"], output_format="banner", input_format="portion"
         ),
     ),
     "scheme.diff": (
@@ -507,20 +510,18 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
     "guide.evaluate": ("guide/evaluate", lambda c: c.guide.evaluate("g1", "r1")),
     "guide.evaluate_many": (
         "guide/evaluate",
-        lambda c: c.guide.evaluate_many(
-            GuideRuleSelection(guide_id="g1", rule_id="r1")
-        ),
+        lambda c: c.guide.evaluate_many(GuideSelection(guide_id="g1", rule_ids=["r1"])),
     ),
     "access.check": (
         "access/check",
         lambda c: c.access.check(
-            [_LEVEL], {"clearance": "high"}, context={"orgs": ["org-1"]}
+            [_LEVEL], {"clearance": "high"}, environment={"orgs": ["org-1"]}
         ),
     ),
     "access.check-by-marking": (
         "access/check",
         lambda c: c.access.check_by_marking(
-            "H", {"clearance": "high"}, context={"orgs": ["org-1"]}
+            "H", {"clearance": "high"}, environment={"orgs": ["org-1"]}
         ),
     ),
     "access.describe-requirements": (
@@ -788,12 +789,12 @@ def test_every_read_the_contract_declares_has_a_query_case() -> None:
 @pytest.mark.parametrize(
     ("route", "body", "field"),
     [
-        ("scheme/process", {"input": "H", "note": "kept"}, "note"),
-        ("scheme/validate", {"input": "H", "note": "kept"}, "note"),
-        ("scheme/explain", {"input": "H", "outputs": ["banner"]}, "outputs"),
-        ("scheme/explain", {"input": "H", "suggestFor": ["level"]}, "suggestFor"),
-        ("scheme/suggest", {"input": "H", "note": "kept"}, "note"),
-        ("scheme/aggregate", {"inputs": ["H"], "note": "kept"}, "note"),
+        ("scheme/process", {"marking": "H", "note": "kept"}, "note"),
+        ("scheme/validate", {"marking": "H", "note": "kept"}, "note"),
+        ("scheme/explain", {"marking": "H", "outputs": ["banner"]}, "outputs"),
+        ("scheme/explain", {"marking": "H", "suggestFor": ["level"]}, "suggestFor"),
+        ("scheme/suggest", {"marking": "H", "note": "kept"}, "note"),
+        ("scheme/aggregate", {"markings": ["H"], "note": "kept"}, "note"),
         ("scheme/aggregate", {"assertionSets": [], "note": "kept"}, "note"),
         ("scheme/diff", {"a": "H", "b": "L", "note": "kept"}, "note"),
     ],
@@ -809,9 +810,9 @@ def test_validator_rejects_missing_required_field_and_wrong_type(
     spec: OpenApiRequestSchemas,
 ) -> None:
     missing = spec.validate(
-        "post", _ROUTE_PREFIX + "scheme/process", {"surface": "portion"}
+        "post", _ROUTE_PREFIX + "scheme/render", {"outputFormat": "portion"}
     )
-    assert any("'input'" in error for error in missing), missing
+    assert any("'assertions'" in error for error in missing), missing
 
     wrong_type = spec.validate(
         "post",
@@ -835,10 +836,10 @@ def test_validator_accepts_a_current_body(spec: OpenApiRequestSchemas) -> None:
         "post",
         _ROUTE_PREFIX + "scheme/process",
         {
-            "input": "H",
+            "marking": "H",
             "inputFormat": "portion",
             "outputFormat": "banner",
-            "surface": "portion",
+            "scope": "portion",
         },
     )
     assert errors == []

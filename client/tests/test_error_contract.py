@@ -2,7 +2,7 @@
 
 ``vendor/spec/openapi.yaml`` declares a 400 and a 429 on every operation. The
 429 comes from a rate limiter that answers ahead of every route, so any call
-can hit it. It carries a ``Retry-After`` header and a ``RateLimitError`` body
+can hit it. It carries a ``Retry-After`` header and a ``ErrorResponse`` body
 that name the same wait. The client reports the wait on the exception and
 leaves the decision to the caller: it never sleeps and never retries.
 
@@ -61,7 +61,7 @@ def _rate_limited(
     declared = document["components"]["responses"]["TooManyRequests"]
     example = dict(declared["content"]["application/json"]["example"])
     assert (
-        OpenApiRequestSchemas(document).validate_closed("RateLimitError", example) == []
+        OpenApiRequestSchemas(document).validate_closed("ErrorResponse", example) == []
     )
     assert "Retry-After" in declared["headers"]
     headers: Dict[str, str] = {}
@@ -160,7 +160,11 @@ def test_a_429_reports_the_wait_on_every_transport_path(
     error, _ = _refused(route, _rate_limited(document))
     assert error.status_code == 429
     assert error.retry_after == _example_wait(document)
-    assert error.payload == {"error": "Too Many Requests", "retryAfter": 42}
+    assert error.payload == {
+        "code": "RATE_LIMITED",
+        "message": "Too Many Requests",
+        "retryAfter": 42,
+    }
 
 
 @pytest.mark.parametrize("route", sorted(_ROUTES))
@@ -191,7 +195,7 @@ def test_an_unusable_header_falls_back_to_the_body(
 
 
 def test_a_429_that_names_no_wait_has_none(document: Dict[str, Any]) -> None:
-    bare = _rate_limited(document, header=None, body={"error": "Too Many Requests"})
+    bare = _rate_limited(document, header=None, body={"message": "Too Many Requests"})
     error, _ = _refused("deployment-get", bare)
     assert error.status_code == 429
     assert error.retry_after is None
@@ -203,24 +207,24 @@ def test_a_400_carries_its_code_and_detail_but_no_wait(
     refusal = httpx.Response(
         400,
         json={
-            "error": "invalid_input",
+            "message": "invalid_input",
             "code": "INVALID_INPUT",
-            "detail": "query: scheme",
+            "detail": {"parameter": "scheme", "reason": "undeclared-field"},
         },
         headers={"Retry-After": "9"},
     )
     error, _ = _refused("context-get", refusal)
     assert isinstance(error, InvalidInputError)
-    assert (error.status_code, error.code, error.detail) == (
+    assert (error.status_code, error.code, error.detail.parameter) == (
         400,
         "INVALID_INPUT",
-        "query: scheme",
+        "scheme",
     )
     assert error.retry_after is None
 
 
 def test_a_400_without_the_input_code_stays_the_base_error() -> None:
-    error, _ = _refused("context-post", httpx.Response(400, json={"error": "bad"}))
+    error, _ = _refused("context-post", httpx.Response(400, json={"message": "bad"}))
     assert type(error) is EzClassifyClientError
 
 
@@ -232,9 +236,9 @@ def test_a_work_limit_names_the_limit_it_reached(route: str, limit: str) -> None
     refusal = httpx.Response(
         413,
         json={
-            "error": "too much",
+            "message": "too much",
             "code": "WORK_LIMIT",
-            "detail": f"workLimit: {limit}",
+            "detail": {"limit": limit},
         },
     )
     error, calls = _refused(route, refusal)
@@ -244,14 +248,14 @@ def test_a_work_limit_names_the_limit_it_reached(route: str, limit: str) -> None
 
 
 def test_a_work_limit_without_a_detail_names_no_limit() -> None:
-    refusal = httpx.Response(413, json={"error": "too much", "code": "WORK_LIMIT"})
+    refusal = httpx.Response(413, json={"message": "too much", "code": "WORK_LIMIT"})
     error, _ = _refused("context-post", refusal)
     assert isinstance(error, WorkLimitError)
     assert error.limit is None
 
 
 def test_a_body_limit_is_its_own_error() -> None:
-    refusal = httpx.Response(413, json={"error": "too big", "code": "BODY_LIMIT"})
+    refusal = httpx.Response(413, json={"message": "too big", "code": "BODY_LIMIT"})
     error, _ = _refused("context-post", refusal)
     assert isinstance(error, BodyLimitError)
     assert not isinstance(error, WorkLimitError)
@@ -271,7 +275,9 @@ def test_a_busy_server_reports_its_wait_and_is_not_retried(
 
 
 def test_a_503_reads_its_wait_from_the_header_alone() -> None:
-    refusal = httpx.Response(503, json={"error": "down", "retryAfter": 5})
+    refusal = httpx.Response(
+        503, json={"message": "down", "code": "UNAVAILABLE", "retryAfter": 5}
+    )
     error, _ = _refused("context-get", refusal)
     assert isinstance(error, ServiceUnavailableError)
     assert error.retry_after is None
@@ -280,7 +286,7 @@ def test_a_503_reads_its_wait_from_the_header_alone() -> None:
 @pytest.mark.parametrize("status", [400, 404, 413, 500, 504])
 def test_no_other_status_carries_a_wait(status: int) -> None:
     refusal = httpx.Response(
-        status, json={"error": "no", "retryAfter": 5}, headers={"Retry-After": "5"}
+        status, json={"message": "no", "retryAfter": 5}, headers={"Retry-After": "5"}
     )
     error, _ = _refused("context-get", refusal)
     assert error.retry_after is None
@@ -288,19 +294,32 @@ def test_no_other_status_carries_a_wait(status: int) -> None:
 
 def test_an_unknown_guide_is_its_own_error() -> None:
     refusal = httpx.Response(
-        404, json={"error": "Guide not found in context: g9", "code": "guide_not_found"}
+        404,
+        json={
+            "message": "Guide not found in context: g9",
+            "code": "NOT_FOUND",
+            "detail": {"resource": {"kind": "guide", "id": "g9"}},
+        },
     )
     error, _ = _refused("context-get", refusal)
     assert isinstance(error, GuideNotFoundError)
-    assert (error.status_code, error.code) == (404, "guide_not_found")
+    assert (error.status_code, error.code) == (404, "NOT_FOUND")
 
 
 @pytest.mark.parametrize(
     "body",
     [
-        {"error": "Scheme not found", "code": "scheme_not_found"},
-        {"error": "Context not found"},
-        {"error": "not_found"},
+        {
+            "message": "Scheme not found",
+            "code": "NOT_FOUND",
+            "detail": {"resource": {"kind": "scheme", "id": "a"}},
+        },
+        {
+            "message": "Context not found",
+            "code": "NOT_FOUND",
+            "detail": {"resource": {"kind": "context", "id": "b"}},
+        },
+        {"message": "Not found.", "code": "NOT_FOUND"},
     ],
     ids=["scheme", "context", "denial"],
 )
@@ -310,7 +329,10 @@ def test_other_not_founds_are_not_the_guide_error(body: Dict[str, Any]) -> None:
 
 
 def test_an_unavailable_source_may_name_no_wait() -> None:
-    error, _ = _refused("context-get", httpx.Response(503, json={"error": "down"}))
+    error, _ = _refused(
+        "context-get",
+        httpx.Response(503, json={"message": "down", "code": "UNAVAILABLE"}),
+    )
     assert isinstance(error, ServiceUnavailableError)
     assert error.retry_after is None
 

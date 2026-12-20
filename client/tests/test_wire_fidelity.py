@@ -20,8 +20,8 @@ from ezclassify_rest_client import (
     Assertion,
     Confidence,
     ContextSchemeScanResult,
-    CoverageReport,
-    EngineWarning,
+    CheckCoverageResult,
+    Warning,
     Fix,
     GuideDeterminationInput,
     ManualGuideSelectionInput,
@@ -33,9 +33,9 @@ from ezclassify_rest_client import (
     Notice,
     ProcessResult,
     RuleReference,
-    ScanMatch,
+    ScanResult,
     SuggestResult,
-    Suggestion,
+    ConceptSuggestion,
     ValidateResult,
 )
 
@@ -113,11 +113,11 @@ class TestSchemeResourceViews:
         assert concept.guidance == "Use sparingly."
         assert concept.rules_referencing == ["H needs STAFF."]
 
-    def test_a_category_needs_only_its_identity_label_and_rollup(self):
+    def test_a_category_identifies_its_requirement(self):
         category = CategoryView.from_dict(
-            {"id": "level", "label": "Level", "rollup": "max", "position": 2}
+            {"id": "level", "label": "Level", "required": False, "position": 2}
         )
-        assert category.required is None
+        assert category.required is False
         assert category.single is None
         assert category.position == 2
 
@@ -201,7 +201,7 @@ class TestAssertionWireFields:
 
     def test_an_assertion_inside_a_response_without_confidence_is_refused(self):
         with pytest.raises(ValidationError) as failure:
-            CoverageReport.from_dict(
+            CheckCoverageResult.from_dict(
                 {
                     "covered": False,
                     "missing": [{"categoryId": "level", "conceptId": "S"}],
@@ -254,12 +254,11 @@ class TestProcessResultWireFields:
                     "status": "complete",
                     "inputFormat": "marking/banner",
                     "role": "whole",
-                    "surface": "marking",
+                    "scope": "marking",
                     "unmatched": [],
                     "corrections": [
                         {
-                            "start": 0,
-                            "end": 1,
+                            "span": {"start": 0, "end": 1},
                             "original": "m",
                             "replacement": "M",
                             "reason": "case",
@@ -269,15 +268,18 @@ class TestProcessResultWireFields:
             }
         )
         assert set(r.renders) == {"marking/banner", "marking/portion"}
-        assert r.renders["marking/banner"]["assessment"] == assessment
-        assert r.assessment == assessment
-        assert r.recognition is not None
-        assert r.recognition["inputFormat"] == "marking/banner"
-        assert r.recognition["role"] == "whole"
-        assert r.recognition["corrections"][0]["replacement"] == "M"
-        assert r.renders["marking/banner"]["assessment"]["emitted"][0]["value"] == (
-            "A&B"
+        assert (
+            r.renders["marking/banner"].assessment.model_dump(
+                by_alias=True, exclude_none=True
+            )
+            == assessment
         )
+        assert r.assessment.model_dump(by_alias=True, exclude_none=True) == assessment
+        assert r.recognition is not None
+        assert r.recognition.input_format == "marking/banner"
+        assert r.recognition.role == "whole"
+        assert r.recognition.corrections[0].replacement == "M"
+        assert r.renders["marking/banner"].assessment.emitted[0].value == ("A&B")
 
     def test_a_validate_result_carries_recognition_without_corrections(self):
         r = ValidateResult.from_dict(
@@ -289,16 +291,16 @@ class TestProcessResultWireFields:
                     "status": "complete",
                     "inputFormat": "marking/portion",
                     "role": "part",
-                    "surface": "marking",
+                    "scope": "marking",
                     "unmatched": [],
                 },
             }
         )
-        assert r.recognition == {
+        assert r.recognition.model_dump(by_alias=True, exclude_none=True) == {
             "status": "complete",
             "inputFormat": "marking/portion",
             "role": "part",
-            "surface": "marking",
+            "scope": "marking",
             "unmatched": [],
         }
 
@@ -332,7 +334,6 @@ class TestProcessResultWireFields:
                 **_NO_FINDINGS,
                 "valid": True,
                 "rendered": "M",
-                "proposedFixes": [],
                 "notices": [self._NOTICE],
             }
         )
@@ -340,14 +341,14 @@ class TestProcessResultWireFields:
         assert r.notices[0].text == self._NOTICE["text"]
 
 
-class TestScanMatchWireFields:
+class TestScanResultWireFields:
     @staticmethod
     def _match(**overrides):
         payload = {
             "marking": "(HIGH)",
-            "start": 0,
-            "end": 6,
-            "result": {
+            "span": {"start": 0, "end": 6},
+            "proposedFixes": [],
+            "validation": {
                 **_JUDGED,
                 "valid": True,
                 "assertions": [],
@@ -355,7 +356,7 @@ class TestScanMatchWireFields:
                 "rendered": "HIGH",
                 "notices": [],
             },
-            "type": "embedded",
+            "defaultOutputFormat": "marking/portion",
             "wrapped": True,
             "role": "part",
         }
@@ -363,22 +364,27 @@ class TestScanMatchWireFields:
         return payload
 
     def test_inner_carries_the_unwrapped_marking(self):
-        m = ScanMatch.from_dict(self._match(inner="HIGH"))
+        m = ScanResult.from_dict(self._match(inner="HIGH"))
         # The wrapper shape is scheme-declared, so `inner` is the only supported
         # way back to the marking text; never strip delimiters off `marking`.
         assert m.inner == "HIGH"
         assert m.marking == "(HIGH)"
 
     def test_inner_stays_none_when_not_wrapped(self):
-        m = ScanMatch.from_dict(
-            self._match(marking="HIGH", end=4, type="standalone", wrapped=False)
+        m = ScanResult.from_dict(
+            self._match(
+                marking="HIGH",
+                span={"start": 0, "end": 4},
+                defaultOutputFormat="marking/long",
+                wrapped=False,
+            )
         )
         assert m.inner is None
 
 
 class TestSuggestionWireFields:
     def test_gated_requires_and_integer_order(self):
-        s = Suggestion.from_dict(
+        s = ConceptSuggestion.from_dict(
             {
                 "conceptId": "X",
                 "categoryId": "c",
@@ -386,16 +392,18 @@ class TestSuggestionWireFields:
                 "description": "d",
                 "name": "n",
                 "views": {"default": "X"},
+                "kind": "concept",
                 "group": "",
                 "selected": False,
                 "order": 2,
                 "gated": True,
-                "requires": ["REL_TO"],
+                "requires": [{"conceptId": "REL_TO", "display": "Release to"}],
             }
         )
         assert s.order == 2
         assert s.gated is True
-        assert s.requires == ["REL_TO"]
+        assert s.requires[0].concept_id == "REL_TO"
+        assert s.requires[0].display == "Release to"
 
 
 class TestSuggestResultWireFields:
@@ -407,6 +415,7 @@ class TestSuggestResultWireFields:
             "description": "d",
             "name": "n",
             "views": {"default": "X"},
+            "kind": "concept",
             "group": "",
             "selected": True,
             "order": 0,
@@ -435,12 +444,8 @@ class TestAccessRuleResultWireFields:
     @staticmethod
     def _rule_result(**overrides):
         payload = {
-            "ruleIndex": 0,
-            "name": "compartment check",
-            "granted": True,
-            "skipped": False,
-            "activation": {"matched": True, "assertions": [], "contextPaths": []},
-            "comparisons": [],
+            "name": "Staff access",
+            "outcome": "granted",
             "rule": {
                 "artifact": {"kind": "access", "id": "policy", "version": "1.0.0"},
                 "ruleId": "r-1",
@@ -463,16 +468,12 @@ class TestAccessRuleResultWireFields:
                 ]
             )
         )
-        # The substitution is what lets a "why" view report the verdict against
-        # the marking the document actually carried, not just the current concept.
-        assert r.modernized_from == [
-            {
-                "conceptId": "TK",
-                "replacedConceptId": "BYE",
-                "conceptDisplay": "TK",
-                "replacedConceptDisplay": "BYE",
-            }
-        ]
+        change = r.modernized_from[0]
+        assert (change.concept_id, change.replaced_concept_id) == ("TK", "BYE")
+        assert (change.concept_display, change.replaced_concept_display) == (
+            "TK",
+            "BYE",
+        )
 
     def test_modernized_from_stays_none_when_the_rule_was_not_modernized(self):
         r = AccessRuleResult.from_dict(self._rule_result())
@@ -483,20 +484,36 @@ class TestGuideRuleWireFields:
     def test_full_rule_shape_is_parsed(self):
         r = GuideRule.from_dict(
             {
-                "id": "r1",
+                "rule": {
+                    "artifact": {"kind": "guide", "id": "g1", "version": "1.0.0"},
+                    "ruleId": "r1",
+                    "ruleDigest": "sha256:r1",
+                },
                 "name": "Rule 1",
                 "description": "why this rule exists",
                 "category": "pii",
-                "outcome": {"rendered": "HIGH", "concepts": [{"id": "LEVEL_HIGH"}]},
+                "outcome": {
+                    "rendered": "HIGH",
+                    "concepts": [{"conceptId": "LEVEL_HIGH", "categoryId": "level"}],
+                },
                 "rationale": "policy 4.2",
-                "overrides": ["r0"],
+                "overrides": [
+                    {
+                        "artifact": {"kind": "guide", "id": "g1", "version": "1.0.0"},
+                        "ruleId": "r0",
+                        "ruleDigest": "sha256:r0",
+                    }
+                ],
             }
         )
         assert r.description == "why this rule exists"
         assert r.category == "pii"
-        assert r.outcome == {"rendered": "HIGH", "concepts": [{"id": "LEVEL_HIGH"}]}
+        assert r.outcome.model_dump(by_alias=True, exclude_none=True) == {
+            "rendered": "HIGH",
+            "concepts": [{"conceptId": "LEVEL_HIGH", "categoryId": "level"}],
+        }
         assert r.rationale == "policy 4.2"
-        assert r.overrides == ["r0"]
+        assert r.overrides[0].rule_id == "r0"
 
 
 class TestEvaluationResultBreakdown:
@@ -518,11 +535,19 @@ class TestEvaluationResultBreakdown:
         }
         e = EvaluationResult.from_dict(
             {
-                "guideId": "g1",
-                "aggregatedMarking": "HIGH",
+                "targets": [
+                    {
+                        "scheme": {
+                            "kind": "scheme",
+                            "id": "levels",
+                            "version": "1.0.0",
+                        },
+                        "rendered": "HIGH",
+                        "effectiveMarkings": ["HIGH"],
+                    }
+                ],
                 "selectedRules": [],
                 "activeComputedRules": [],
-                "effectiveMarkings": ["HIGH"],
                 "breakdown": [entry],
                 "contributingBreakdown": [entry],
             }
@@ -531,7 +556,7 @@ class TestEvaluationResultBreakdown:
         b = e.breakdown[0]
         assert isinstance(b, GuideBreakdownEntry)
         assert b.rule.rule_id == "r1"
-        assert b.outcome == {"rendered": "HIGH"}
+        assert b.outcome.rendered == "HIGH"
         assert b.is_computed is True
         assert b.was_overridden is True
         assert b.overridden_by is not None and b.overridden_by.rule_id == "r2"
@@ -640,16 +665,26 @@ class TestUnknownResponseFields:
             == "forbid"
         )
 
+        requests = sorted(
+            name
+            for name in contract.__all__
+            if name.endswith("Request") and name.startswith("Context")
+        )
         assert closed == [
+            "AggregateDocument",
+            *requests,
             "GuideDeterminationInput",
-            "GuideRuleSelection",
+            "GuideSelection",
             "ManualGuideSelectionInput",
+            "MarkingDocument",
+            "MarkingInput",
+            "ScanDocumentMarkings",
         ]
 
     def test_an_unknown_field_on_a_coverage_report_is_tolerated(self):
-        # CoverageReport's JSON Schema is closed, but a response model must not
+        # CheckCoverageResult's JSON Schema is closed, but a response model must not
         # inherit that closure: a field a newer server adds is tolerated.
-        decoded = CoverageReport.from_dict(
+        decoded = CheckCoverageResult.from_dict(
             {
                 "covered": False,
                 "missing": [],
@@ -667,6 +702,7 @@ class TestUnknownResponseFields:
         decoded = Fix.from_dict(
             {
                 "message": "Remove ALPHA.",
+                "resolves": ["e1"],
                 "rendered": "LOW",
                 "keeps": [],
                 "adds": [],
@@ -763,7 +799,7 @@ class TestConstructionClosedModels:
         assert decoded.concept_id == "S"
 
     def test_an_unknown_field_on_an_assertion_inside_a_response_is_tolerated(self):
-        decoded = CoverageReport.from_dict(
+        decoded = CheckCoverageResult.from_dict(
             {
                 "covered": False,
                 "missing": [
@@ -819,7 +855,9 @@ class TestUnknownResponseEnumValues:
                         "source": "parse",
                     }
                 ],
-                "errors": [{"constraintId": "c1", "message": "m"}],
+                "errors": [
+                    {"id": "e1", "kind": "rule", "ruleId": "c1", "message": "m"}
+                ],
                 "warnings": [{"kind": "advisory", "message": "w"}],
                 "notices": [
                     dict(TestProcessResultWireFields._NOTICE, type="classified-by")
@@ -828,7 +866,7 @@ class TestUnknownResponseEnumValues:
         )
 
         assert decoded.assertions[0].confidence == "probable"
-        assert decoded.errors[0].constraint_id == "c1"
+        assert decoded.errors[0].rule_id == "c1"
         assert decoded.warnings[0].kind == "advisory"
         assert decoded.notices[0].type == "classified-by"
         assert decoded.notices[0].concept_id == "INT"
@@ -913,7 +951,7 @@ class TestUnknownResponseEnumValues:
     def test_a_value_of_the_wrong_type_is_still_refused(self):
         # Open means an unknown string, not any JSON value.
         with pytest.raises(ValidationError):
-            EngineWarning.from_dict({"kind": 7, "message": "w"})
+            Warning.from_dict({"kind": 7, "message": "w"})
 
 
 class TestUnknownRequestEnumValues:

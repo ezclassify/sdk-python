@@ -6,8 +6,8 @@ from typing import Any
 
 from ezclassify_rest_client import (
     AggregateResult,
-    AuditPart,
-    CoverageReport,
+    DocumentPartAssessment,
+    CheckCoverageResult,
     DocumentAuditReport,
     MarkingValidation,
     Notice,
@@ -41,9 +41,9 @@ def part(
     valid: bool = True,
     rendered: str | None = None,
     errors: list[dict[str, Any]] | None = None,
-) -> AuditPart:
+) -> DocumentPartAssessment:
     """Build an authored part marking and the way the audit judged it."""
-    return AuditPart.model_validate(
+    return DocumentPartAssessment.model_validate(
         {
             "marking": marking,
             "start": start,
@@ -63,9 +63,9 @@ def coverage(
     missing_labels: list[str] | None = None,
     excess_labels: list[str] | None = None,
     refusals: list[dict[str, Any]] | None = None,
-) -> CoverageReport:
+) -> CheckCoverageResult:
     """Build the report of whether the authored whole covers the parts."""
-    return CoverageReport.model_validate(
+    return CheckCoverageResult.model_validate(
         {
             "covered": covered,
             "excess": [],
@@ -79,11 +79,11 @@ def coverage(
 
 
 def audit_report(
-    parts: list[AuditPart],
+    parts: list[DocumentPartAssessment],
     *,
     whole: str | None = None,
     whole_validation: MarkingValidation | None = None,
-    whole_covers_parts: CoverageReport | None = None,
+    whole_covers_parts: CheckCoverageResult | None = None,
     overall_verdict: str = "pass",
     procedural_flags: list[str] | None = None,
 ) -> DocumentAuditReport:

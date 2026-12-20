@@ -13,6 +13,7 @@ from ezclassify_rest_client import (
     EzClassifyClientError,
     EzClassifyContext,
     MalformedResponseError,
+    ResponseInfo,
     RestClientCredentials,
     __version__,
 )
@@ -21,13 +22,11 @@ from ezclassify_rest_client._spec_version import CLIENT_SPEC_VERSION
 _BASE = "http://localhost:8080"
 
 
-def _health(engine_version: str = "1.0.0", sha: str = "", tag: str = "") -> dict:
+def _health(engine_version: str = "1.0.0") -> dict:
     """A health report with every member the contract requires."""
     return {
         "status": "ok",
         "engineVersion": engine_version,
-        "engineSha": sha,
-        "gitTag": tag,
         "openapiVersion": engine_version,
         "abiVersion": "v1",
     }
@@ -171,20 +170,16 @@ def test_context_resolves_before_returning_bound_handle() -> None:
 
 
 @respx.mock
-def test_ping_returns_build_identity() -> None:
+def test_ping_returns_the_deployed_version() -> None:
     respx.get(f"{_BASE}/v1/health").mock(
         return_value=Response(
             200,
-            json=_health("1.0.0", sha="abc", tag="v1"),
+            json=_health("1.0.0"),
         )
     )
     with EzClassifyClient(_BASE) as client:
         result = client.ping()
-    assert (result.engine_version, result.engine_sha, result.git_tag) == (
-        "1.0.0",
-        "abc",
-        "v1",
-    )
+    assert result.engine_version == "1.0.0"
 
 
 @respx.mock
@@ -203,7 +198,12 @@ def test_json_api_error_fields_are_preserved() -> None:
     respx.get(f"{_BASE}/v1/ctx").mock(
         return_value=Response(
             403,
-            json={"error": "forbidden", "code": "DENIED", "detail": "wrong org"},
+            json={
+                "message": "forbidden",
+                "code": "DENIED",
+                "detail": {"reason": "wrong-org"},
+            },
+            headers={"X-Request-Id": "req-12"},
         )
     )
     with EzClassifyClient(_BASE) as client:
@@ -211,7 +211,8 @@ def test_json_api_error_fields_are_preserved() -> None:
             client.list_contexts()
     assert raised.value.status_code == 403
     assert raised.value.code == "DENIED"
-    assert raised.value.detail == "wrong org"
+    assert raised.value.detail.reason == "wrong-org"
+    assert raised.value.request_id == "req-12"
 
 
 @respx.mock
@@ -269,3 +270,27 @@ def test_unstructured_error_body_is_excerpted_but_kept_on_the_exception() -> Non
             client.list_contexts()
     assert len(str(raised.value)) < 400
     assert str(raised.value).endswith("...")
+
+
+@respx.mock
+def test_response_metadata_identifies_success_and_refusal() -> None:
+    responses = []
+    respx.get(f"{_BASE}/v1/health").mock(
+        side_effect=[
+            Response(200, json=_health(), headers={"X-Request-Id": "ready"}),
+            Response(
+                503,
+                json={"code": "UNAVAILABLE", "message": "Starting up."},
+                headers={"X-Request-Id": "starting"},
+            ),
+        ]
+    )
+    with EzClassifyClient(_BASE, on_response=responses.append) as client:
+        client.ping()
+        with pytest.raises(EzClassifyClientError) as failure:
+            client.ping()
+    assert failure.value.request_id == "starting"
+    assert responses == [
+        ResponseInfo("ready", 200, "GET", "/v1/health"),
+        ResponseInfo("starting", 503, "GET", "/v1/health"),
+    ]
