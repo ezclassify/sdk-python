@@ -1,9 +1,9 @@
 """from_dict wire-parsing tests for the remaining result models.
 
-Covers EngineWarning, Fix, CoverageReport, ConceptDescription, Notice,
+Covers Warning, Fix, CheckCoverageResult, ConceptDescription, Notice,
 SuggestResult, AccessRuleDescription,
-AccessRequirementsDescription, StructuralViewCategory, StructuralView,
-MarkingValidation, AuditWhole, UnmarkedSpan, AuditPart, and
+AccessRequirementsDescription, CategoryView, SchemeStructuralView,
+MarkingValidation, DocumentWholeOccurrence, DocumentUnmarkedSpan, DocumentPartAssessment, and
 DocumentAuditReport (the core engine results live in test_types.py), plus
 the package version fallback when distribution metadata is unavailable.
 """
@@ -21,24 +21,24 @@ import ezclassify_rest_client as _et
 from ezclassify_rest_client.models import (
     AccessRequirementsDescription,
     AccessRuleDescription,
-    AuditPart,
-    AuditWhole,
+    DocumentPartAssessment,
+    DocumentWholeOccurrence,
     Change,
-    CoverageReport,
+    CheckCoverageResult,
     ConceptDescription,
     DocumentAuditReport,
     DocumentWholeSurface,
     Fix,
     MarkingValidation,
     Notice,
-    StructuralView,
-    StructuralViewCategory,
+    SchemeStructuralView,
+    CategoryView,
     SuggestResult,
-    UnmarkedSpan,
-    EngineWarning,
+    DocumentUnmarkedSpan,
+    Warning,
 )
 
-_RECOGNITION = {"status": "complete", "surface": "marking", "unmatched": []}
+_RECOGNITION = {"status": "complete", "scope": "marking", "unmatched": []}
 
 
 def _validation(**overrides: object) -> dict:
@@ -59,14 +59,14 @@ def _validation(**overrides: object) -> dict:
 
 class TestWarningFromDict:
     def test_minimal(self):
-        w = EngineWarning.from_dict({"kind": "deprecation", "message": "use X instead"})
+        w = Warning.from_dict({"kind": "deprecation", "message": "use X instead"})
         assert w.kind == "deprecation"
         assert w.message == "use X instead"
         assert w.concept_id is None
         assert w.replacement is None
 
     def test_full(self):
-        w = EngineWarning.from_dict(
+        w = Warning.from_dict(
             {
                 "kind": "rule",
                 "message": "flagged",
@@ -85,6 +85,7 @@ class TestFixFromDict:
         wire = {
             "message": "Replace OLD with NEW, keep the rest",
             "rendered": "H//NEW//A",
+            "resolves": ["e1"],
             "keeps": [
                 {"conceptId": "H", "categoryId": "level"},
                 {"conceptId": "A", "categoryId": "audience"},
@@ -111,63 +112,71 @@ class TestChangeFromDict:
         c = Change.from_dict(
             {
                 "ruleId": "r1",
+                "kind": "rule",
                 "action": "add",
-                "add": [{"conceptId": "NEW", "categoryId": "control"}],
+                "adds": [{"conceptId": "NEW", "categoryId": "control"}],
                 "message": "added NEW",
             }
         )
         assert c.rule_id == "r1"
         assert c.action == "add"
-        assert [(x.concept_id, x.category_id) for x in c.add] == [("NEW", "control")]
-        assert c.remove is None
+        assert [(x.concept_id, x.category_id) for x in c.adds] == [("NEW", "control")]
+        assert c.removes is None
         assert c.trigger_concept_ids is None
 
     def test_remove_action(self):
         c = Change.from_dict(
             {
                 "ruleId": "r2",
+                "kind": "rule",
                 "action": "remove",
-                "remove": [{"conceptId": "OLD", "categoryId": "control"}],
+                "removes": [{"conceptId": "OLD", "categoryId": "control"}],
                 "message": "removed OLD",
                 "triggerConceptIds": ["T1"],
             }
         )
         assert c.action == "remove"
-        assert c.add is None
-        assert [(x.concept_id, x.category_id) for x in c.remove] == [("OLD", "control")]
+        assert c.adds is None
+        assert [(x.concept_id, x.category_id) for x in c.removes] == [
+            ("OLD", "control")
+        ]
         assert c.trigger_concept_ids == ["T1"]
 
     def test_replace_action(self):
         c = Change.from_dict(
             {
                 "ruleId": "r3",
+                "kind": "rule",
                 "action": "replace",
-                "add": [{"conceptId": "NEW", "categoryId": "control"}],
-                "remove": [{"conceptId": "OLD", "categoryId": "control"}],
+                "adds": [{"conceptId": "NEW", "categoryId": "control"}],
+                "removes": [{"conceptId": "OLD", "categoryId": "control"}],
                 "message": "swapped OLD for NEW",
             }
         )
         assert c.action == "replace"
-        assert [(x.concept_id, x.category_id) for x in c.add] == [("NEW", "control")]
-        assert [(x.concept_id, x.category_id) for x in c.remove] == [("OLD", "control")]
+        assert [(x.concept_id, x.category_id) for x in c.adds] == [("NEW", "control")]
+        assert [(x.concept_id, x.category_id) for x in c.removes] == [
+            ("OLD", "control")
+        ]
 
     def test_reorder_action(self):
         c = Change.from_dict(
             {
                 "ruleId": "r4",
+                "kind": "rule",
                 "action": "reorder",
                 "message": "canonicalized via a tolerant rule",
             }
         )
         assert c.action == "reorder"
-        assert c.add is None
-        assert c.remove is None
+        assert c.adds is None
+        assert c.removes is None
 
 
 class TestCoverageReportFromDict:
     def test_rejects_missing_required_missing_list(self):
         with pytest.raises(ValidationError):
-            CoverageReport.from_dict(
+            CheckCoverageResult.from_dict(
                 {
                     "covered": False,
                     "missingLabels": [],
@@ -178,7 +187,7 @@ class TestCoverageReportFromDict:
             )
 
     def test_with_missing_assertions(self):
-        r = CoverageReport.from_dict(
+        r = CheckCoverageResult.from_dict(
             {
                 "covered": False,
                 "missing": [
@@ -202,7 +211,7 @@ class TestCoverageReportFromDict:
 
     def test_rejects_missing_required_excess_list(self):
         with pytest.raises(ValidationError):
-            CoverageReport.from_dict(
+            CheckCoverageResult.from_dict(
                 {
                     "covered": True,
                     "missing": [],
@@ -213,7 +222,7 @@ class TestCoverageReportFromDict:
             )
 
     def test_with_excess_assertions(self):
-        r = CoverageReport.from_dict(
+        r = CheckCoverageResult.from_dict(
             {
                 "covered": False,
                 "missing": [],
@@ -236,7 +245,7 @@ class TestCoverageReportFromDict:
         assert r.excess_labels == ["ALPHA"]
 
     def test_covered_true(self):
-        r = CoverageReport.from_dict(
+        r = CheckCoverageResult.from_dict(
             {
                 "covered": True,
                 "missing": [],
@@ -327,6 +336,7 @@ class TestSuggestResultFromDict:
                         "description": "High level",
                         "name": "High",
                         "views": {"default": "HIGH"},
+                        "kind": "concept",
                         "group": "",
                         "selected": False,
                         "order": 0,
@@ -383,7 +393,17 @@ class TestAccessRequirementsDescriptionFromDict:
         r = AccessRequirementsDescription.from_dict(
             {
                 "marking": "HIGH/CA",
-                "assertions": [],
+                "assertions": [
+                    {
+                        "assertion": {
+                            "categoryId": "level",
+                            "conceptId": "high",
+                            "source": "parse",
+                            "confidence": "certain",
+                        },
+                        "display": "HIGH",
+                    }
+                ],
                 "access": {"kind": "access", "id": "acc1", "version": "1"},
                 "scheme": {
                     "kind": "scheme",
@@ -400,40 +420,41 @@ class TestAccessRequirementsDescriptionFromDict:
                 "rules": [],
                 "combinedRequirementText": "HIGH/CA",
                 "combinedAttributesNeeded": ["HIGH", "CA"],
-                "assertionDisplays": [],
                 "lines": ["l1"],
             }
         )
         assert r.marking == "HIGH/CA"
         assert r.applied_rules[0].rule_id == "ar1"
         assert r.combined_attributes_needed == ["HIGH", "CA"]
+        assert r.assertions[0].assertion.category_id == "level"
+        assert r.assertions[0].display == "HIGH"
 
 
 class TestStructuralViewCategoryFromDict:
     def test_basic(self):
-        c = StructuralViewCategory.from_dict(
+        c = CategoryView.from_dict(
             {
                 "id": "level",
                 "label": "Classification Level",
-                "items": [{"id": "H", "name": "High"}],
+                "required": True,
             }
         )
         assert c.id == "level"
         assert c.label == "Classification Level"
-        assert len(c.items) == 1
+        assert c.required
 
     def test_rejects_missing_required_fields(self):
         with pytest.raises(ValidationError):
-            StructuralViewCategory.from_dict({})
+            CategoryView.from_dict({})
 
 
 class TestStructuralViewFromDict:
     def test_rejects_missing_required_fields(self):
         with pytest.raises(ValidationError):
-            StructuralView.from_dict({})
+            SchemeStructuralView.from_dict({})
 
     def test_with_categories(self):
-        v = StructuralView.from_dict(
+        v = SchemeStructuralView.from_dict(
             {
                 "id": "tiers-view",
                 "name": "Tiers",
@@ -481,8 +502,8 @@ class TestMarkingValidationFromDict:
         assert mv.rendered == "HIGH"
         assert mv.errors == []
         assert mv.assertions[0].concept_id == "HIGH"
-        assert mv.recognition["inputFormat"] == "marking/long"
-        assert mv.recognition["role"] == "part"
+        assert mv.recognition.input_format == "marking/long"
+        assert mv.recognition.role == "part"
 
     def test_settled_and_as_written_are_separate_verdicts(self):
         mv = MarkingValidation.from_dict(_validation(valid=True, inputWasValid=False))
@@ -494,10 +515,11 @@ class TestMarkingValidationFromDict:
             _validation(
                 valid=False,
                 inputWasValid=False,
-                errors=[{"constraintId": "c1", "message": "err"}],
+                errors=[{"id": "e1", "kind": "rule", "ruleId": "c1", "message": "err"}],
                 proposedFixes=[
                     {
                         "message": "fix",
+                        "resolves": ["e1"],
                         "rendered": "HIGH//C",
                         "keeps": [],
                         "adds": [{"conceptId": "C", "categoryId": "cat"}],
@@ -530,6 +552,7 @@ class TestMarkingValidationFromDict:
                 appliedFixes=[
                     {
                         "ruleId": "r1",
+                        "kind": "rule",
                         "action": "reorder",
                         "message": "canonicalized via a tolerant rule",
                     }
@@ -542,18 +565,17 @@ class TestMarkingValidationFromDict:
         assert change.rule_id == "r1"
         assert change.action == "reorder"
         assert change.message == "canonicalized via a tolerant rule"
-        assert change.add is None
-        assert change.remove is None
+        assert change.adds is None
+        assert change.removes is None
 
 
 class TestAuditWholeFromDict:
     def test_basic(self):
-        w = AuditWhole.from_dict(
+        w = DocumentWholeOccurrence.from_dict(
             {
                 "marking": "HIGH/CA",
                 "start": 0,
                 "end": 7,
-                "offsetEncoding": "utf-8-bytes",
             }
         )
         assert w.marking == "HIGH/CA"
@@ -565,90 +587,84 @@ class TestAuditWholeFromDict:
             "marking": "HIGH",
             "start": 0,
             "end": 4,
-            "offsetEncoding": "utf-8-bytes",
         }
         footer = {
-            "surface": "footer",
+            "scope": "footer",
             "marking": "CA",
             "start": 55,
             "end": 57,
-            "offsetEncoding": "utf-8-bytes",
         }
-        whole = AuditWhole.from_dict(
-            {**banner, "surfaces": [{**banner, "surface": "banner"}, footer]}
+        whole = DocumentWholeOccurrence.from_dict(
+            {**banner, "surfaces": [{**banner, "scope": "banner"}, footer]}
         )
         assert whole.surfaces is not None
         assert isinstance(whole.surfaces[1], DocumentWholeSurface)
         assert whole.surfaces[1].model_dump(by_alias=True) == footer
         assert whole.end == 4
-        assert AuditWhole.from_dict(banner).surfaces is None
+        assert DocumentWholeOccurrence.from_dict(banner).surfaces is None
 
     def test_defaults(self):
         with pytest.raises(ValidationError):
-            AuditWhole.from_dict({})
+            DocumentWholeOccurrence.from_dict({})
 
     def test_rejects_fractional_offsets(self):
         with pytest.raises(ValidationError):
-            AuditWhole.from_dict(
+            DocumentWholeOccurrence.from_dict(
                 {
                     "marking": "HIGH",
                     "start": 0.5,
                     "end": 4,
-                    "offsetEncoding": "utf-8-bytes",
                 }
             )
 
 
 class TestUnmarkedSpanFromDict:
     def test_basic(self):
-        s = UnmarkedSpan.from_dict(
+        s = DocumentUnmarkedSpan.from_dict(
             {
-                "scopeId": "unmarked-1",
+                "unitId": "unmarked-1",
                 "start": 10,
                 "end": 20,
                 "text": "some text",
-                "offsetEncoding": "utf-8-bytes",
             }
         )
         assert s.start == 10
         assert s.end == 20
         assert s.text == "some text"
-        assert s.scope_id == "unmarked-1"
+        assert s.unit_id == "unmarked-1"
 
     def test_defaults(self):
         with pytest.raises(ValidationError):
-            UnmarkedSpan.from_dict({})
+            DocumentUnmarkedSpan.from_dict({})
 
 
 class TestAuditPartFromDict:
     def test_without_coverage_or_validation(self):
         with pytest.raises(ValidationError):
-            AuditPart.from_dict({"marking": "HIGH", "start": 0, "end": 10})
+            DocumentPartAssessment.from_dict({"marking": "HIGH", "start": 0, "end": 10})
 
     def test_with_coverage_and_validation(self):
-        p = AuditPart.from_dict(
+        p = DocumentPartAssessment.from_dict(
             {
                 "marking": "HIGH/CA",
                 "text": "Restricted",
                 "start": 0,
                 "end": 10,
-                "offsetEncoding": "utf-8-bytes",
-                "scopeId": "part:1",
+                "unitId": "part:1",
                 "validation": _validation(rendered="HIGH/CA"),
             }
         )
         assert p.validation.valid is True
-        assert p.scope_id == "part:1"
+        assert p.unit_id == "part:1"
 
     def test_rejects_fractional_offsets(self):
         with pytest.raises(ValidationError):
-            AuditPart.from_dict(
+            DocumentPartAssessment.from_dict(
                 {
                     "marking": "HIGH",
                     "start": 0,
                     "end": 4.5,
-                    "offsetEncoding": "utf-8-bytes",
-                    "scopeId": "part:1",
+                    "unitId": "part:1",
                     "validation": {
                         "valid": True,
                         "errors": [],
@@ -681,7 +697,6 @@ class TestDocumentAuditReportFromDict:
                         "marking": "HIGH/CA",
                         "start": 0,
                         "end": 7,
-                        "offsetEncoding": "utf-8-bytes",
                     }
                 ],
                 "wholeValidation": _validation(rendered="HIGH/CA"),
@@ -691,19 +706,17 @@ class TestDocumentAuditReportFromDict:
                         "text": "Restricted",
                         "start": 0,
                         "end": 10,
-                        "offsetEncoding": "utf-8-bytes",
-                        "scopeId": "part:1",
+                        "unitId": "part:1",
                         "validation": _validation(),
                     }
                 ],
                 "wholeCoversParts": coverage_dict,
                 "unmarkedSpans": [
                     {
-                        "scopeId": "unmarked-1",
+                        "unitId": "unmarked-1",
                         "start": 10,
                         "end": 20,
                         "text": " and more text",
-                        "offsetEncoding": "utf-8-bytes",
                     }
                 ],
                 "proceduralFlags": ["flag1"],
@@ -719,7 +732,7 @@ class TestDocumentAuditReportFromDict:
                 },
             }
         )
-        assert r.marking_requirements["wholeCategories"] == ["region"]
+        assert r.marking_requirements.whole_categories == ["region"]
         assert r.whole == "HIGH/CA"
         assert len(r.wholes) == 1
         assert r.whole_validation is not None

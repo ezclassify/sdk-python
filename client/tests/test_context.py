@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 
 import httpx
+from ezclassify_rest_client import MarkingDocument, MarkingInput, ScanDocumentMarkings
 import pytest
 
 import respx
@@ -48,9 +49,9 @@ from ezclassify_rest_client import (
     ContextSchemeScanResult,
     ContextSchemeSuggestForCategoriesResult,
     ContextSchemeSuggestResult,
-    CtxAccessRulesResponseBody,
-    CtxCrosswalkDescribeResponseBody,
-    GuideRuleSelection,
+    AccessRules,
+    CrosswalkDescription,
+    GuideSelection,
     ContextSchemeValidateResult,
     ContextSchemeViewResult,
     LabelPresetView,
@@ -84,11 +85,8 @@ def _rule(kind: str, artifact_id: str, rule_id: str = "r1") -> dict:
 def _access_result(granted: bool = True) -> dict:
     return {
         "name": "Clr",
-        "granted": granted,
-        "skipped": False,
-        "ruleIndex": 0,
-        "activation": {"matched": True, "assertions": [], "contextPaths": []},
-        "comparisons": [],
+        "outcome": "granted" if granted else "denied",
+        **({} if granted else {"reason": "Insufficient clearance."}),
         "rule": _rule("access", "ap"),
     }
 
@@ -126,7 +124,7 @@ def _validate_result(**overrides: object) -> dict:
         "warnings": [],
         "appliedFixes": [],
         "assessment": _ASSESSMENT,
-        "recognition": {"status": "complete", "surface": "marking", "unmatched": []},
+        "recognition": {"status": "complete", "scope": "marking", "unmatched": []},
         "notices": [],
     }
     result.update(overrides)
@@ -138,7 +136,7 @@ def _process_result(**overrides: object) -> dict:
     result = _validate_result(
         recognition={
             "status": "complete",
-            "surface": "marking",
+            "scope": "marking",
             "unmatched": [],
             "corrections": [],
         },
@@ -150,7 +148,7 @@ def _process_result(**overrides: object) -> dict:
 
 
 def _aggregate_result(**overrides: object) -> dict:
-    result = _validate_result(proposedFixes=[])
+    result = _validate_result()
     for member in ("inputWasValid", "assessment", "recognition"):
         result.pop(member)
     result.update(overrides)
@@ -197,7 +195,9 @@ def _full_trace() -> dict:
                 "cosmetic": True,
             }
         ],
-        validationErrors=[{"constraintId": "needs-staff", "message": "H needs STAFF."}],
+        validationErrors=[
+            {"kind": "rule", "ruleId": "needs-staff", "message": "H needs STAFF."}
+        ],
         inferences=[
             {
                 "ruleId": "high-needs-staff",
@@ -246,7 +246,7 @@ def _describe_body(ctx_id: str = _CTX, version: str = _VER) -> dict:
 def _translation() -> dict:
     """A completed crosswalk translation with every member the contract requires."""
     return {
-        "status": "completed",
+        "status": "complete",
         "crosswalk": _artifact("crosswalk", "state-to-district"),
         "sourceScheme": _artifact("scheme", "state"),
         "targetScheme": _artifact("scheme", "district"),
@@ -260,15 +260,13 @@ def _translation() -> dict:
 def _guide_rule_view(rule_id: str) -> dict:
     """A guide rule as a guide view lists it, with only its required members."""
     return {
-        "id": rule_id,
+        "rule": _rule("guide", "g", rule_id),
         "name": rule_id,
         "outcomeText": "",
         "isComputed": False,
         "matcherLabels": [],
         "dependsOn": [],
-        "dependsOnNames": [],
         "overrides": [],
-        "overrideNames": [],
     }
 
 
@@ -307,7 +305,7 @@ def _full_concept_view() -> dict:
 
 def _category_view(**overrides: object) -> dict:
     """A category with only the members the contract requires."""
-    category = {"id": "level", "label": "Level", "rollup": "max"}
+    category = {"id": "level", "label": "Level", "required": False}
     category.update(overrides)
     return category
 
@@ -366,7 +364,7 @@ class TestFixturesMatchTheContract:
             ("ExplanationTrace", _full_trace),
             ("MarkingValidation", lambda: _audit_validation("H")),
             ("AccessRuleResult", _access_result),
-            ("CtxDescribeResponseBody", _describe_body),
+            ("ContextDescription", _describe_body),
             ("ConceptView", _concept_view),
             ("ConceptView", _full_concept_view),
             ("CategoryView", _category_view),
@@ -763,10 +761,22 @@ class TestResponseCache:
             )
         )
         with _connect() as ctx:
-            ctx.scheme.process("H", context={"a": 1, "b": 2})
-            ctx.scheme.process("H", context={"b": 2, "a": 1})
+            ctx.scheme.process(
+                "H",
+                document=MarkingDocument(
+                    whole=MarkingInput(marking="H", assertions=[])
+                ),
+            )
+            ctx.scheme.process(
+                "H",
+                document=MarkingDocument(
+                    whole=MarkingInput(assertions=[], marking="H")
+                ),
+            )
             assert route.call_count == 1
-            ctx.scheme.process("H", context={"a": 1, "b": None})
+            ctx.scheme.process(
+                "H", document=MarkingDocument(whole=MarkingInput(marking="H"))
+            )
             assert route.call_count == 2
 
     def test_the_cached_operations_are_the_set_every_sdk_caches(self):
@@ -810,9 +820,9 @@ class TestResponseCache:
             ctx.scheme.process("H", suggest_for=["level"])
             ctx.scheme.process("H", input_format="short")
             ctx.scheme.process("H", output_format="marking/long")
-            ctx.scheme.process("H", surface="portion")
-            ctx.scheme.process("H", parts=["L"])
-            ctx.scheme.process("H", context={"role": "part"})
+            ctx.scheme.process("H", scope="portion")
+            ctx.scheme.process("H", document=MarkingDocument(parts=["L"]))
+            ctx.scheme.process("H", role="part")
             ctx.scheme.process(
                 "H", assertions=[Assertion(categoryId="level", conceptId="H")]
             )
@@ -833,8 +843,8 @@ class TestResponseCache:
         with _connect() as ctx:
             ctx.scheme.validate("H")
             ctx.scheme.validate(assertions=facts)
-            ctx.scheme.validate("H", context={"role": "part"})
-            ctx.scheme.validate("H", parts=["L"])
+            ctx.scheme.validate("H", role="part")
+            ctx.scheme.validate("H", document=MarkingDocument(parts=["L"]))
             assert route.call_count == 4
             ctx.scheme.validate("H")
             ctx.scheme.validate(assertions=facts)
@@ -906,12 +916,12 @@ class TestResponseCache:
         with _connect() as ctx:
             first = ctx.scheme.process("H")
             assert first.result.recognition is not None
-            first.result.recognition["corrections"].append({"edited": True})
-            first.result.recognition["unmatched"].append("edited")
+            first.result.recognition.corrections.append({"edited": True})
+            first.result.recognition.unmatched.append("edited")
             second = ctx.scheme.process("H")
             assert second.result.recognition is not None
-            assert second.result.recognition["corrections"] == []
-            assert second.result.recognition["unmatched"] == []
+            assert second.result.recognition.corrections == []
+            assert second.result.recognition.unmatched == []
 
     @respx.mock
     def test_malformed_success_is_not_retained(self):
@@ -1129,7 +1139,9 @@ class TestResponseCache:
                 200, json=_envelope(_process_result()), headers=_HDR
             )
         )
-        denial = httpx.Response(404, json={"error": "not_found"})
+        denial = httpx.Response(
+            404, json={"code": "NOT_FOUND", "message": "Not found."}
+        )
         if method == "POST":
             respx.post(_ctx_url("access/check")).mock(return_value=denial)
         else:
@@ -1148,9 +1160,13 @@ class TestResponseCache:
     @pytest.mark.parametrize(
         "body",
         [
-            {"error": "not_found", "detail": "no preset named banner"},
-            {"error": "preset_not_found"},
-            {"code": "not_found"},
+            {
+                "code": "NOT_FOUND",
+                "message": "Not found.",
+                "detail": {"resource": {"kind": "preset", "id": "banner"}},
+            },
+            {"code": "NOT_FOUND", "message": "Preset not found."},
+            {"code": "NOT_FOUND", "message": "Missing context."},
         ],
     )
     @respx.mock
@@ -1205,6 +1221,7 @@ class TestScheme:
                                     "description": "Staff only",
                                     "name": "Staff",
                                     "views": {"default": "STAFF"},
+                                    "kind": "concept",
                                     "group": "",
                                     "selected": False,
                                     "order": 0,
@@ -1303,7 +1320,7 @@ class TestScheme:
         assert result.result.valid and result.result.rendered == "H"
         assert len(result.result.assertions) == 1
         body = json.loads(route.calls.last.request.content)
-        assert body["input"] == "H"
+        assert body["marking"] == "H"
         assert "schemeId" not in body
 
     @respx.mock
@@ -1331,7 +1348,7 @@ class TestScheme:
         )
         body = json.loads(route.calls.last.request.content)
         assert body == {
-            "input": "H",
+            "marking": "H",
             "outputs": ["marking/short"],
             "suggestFor": ["level"],
         }
@@ -1341,7 +1358,7 @@ class TestScheme:
 
         ctx.scheme.process("H")
         body = json.loads(route.calls.last.request.content)
-        assert body == {"input": "H"}
+        assert body == {"marking": "H"}
 
     @respx.mock
     def test_process_sends_an_empty_output_list_rather_than_dropping_it(self):
@@ -1353,7 +1370,7 @@ class TestScheme:
         _connect().scheme.process("H", outputs=[])
         # An empty list is an answer, not an absence: it reaches the server.
         assert json.loads(route.calls.last.request.content) == {
-            "input": "H",
+            "marking": "H",
             "outputs": [],
         }
 
@@ -1368,7 +1385,7 @@ class TestScheme:
             "", assertions=[Assertion(categoryId="level", conceptId="H")]
         )
         assert json.loads(route.calls.last.request.content) == {
-            "input": "",
+            "marking": "",
             "assertions": [
                 {
                     "categoryId": "level",
@@ -1400,9 +1417,9 @@ class TestScheme:
             )
         )
         ctx = _connect()
-        ctx.scheme.process("H//A", parts=["A"])
+        ctx.scheme.process("H//A", document=MarkingDocument(parts=["A"]))
         body = json.loads(route.calls.last.request.content)
-        assert body["parts"] == ["A"]
+        assert body["document"]["parts"] == ["A"]
 
         ctx.scheme.process("H//A")
         body = json.loads(route.calls.last.request.content)
@@ -1419,16 +1436,19 @@ class TestScheme:
                         inputWasValid=False,
                         errors=[
                             {
-                                "constraintId": "_unmatched_token",
+                                "kind": "unmatched-token",
+                                "id": "e1",
                                 "message": "bad",
-                                "didYouMean": ["HIGH"],
+                                "didYouMean": [
+                                    {"categoryId": "level", "conceptId": "HIGH"}
+                                ],
                             }
                         ],
                         recognition={
                             "status": "partial",
                             "inputFormat": "marking/banner",
                             "role": "whole",
-                            "surface": "marking",
+                            "scope": "marking",
                             "unmatched": [],
                         },
                     )
@@ -1439,11 +1459,11 @@ class TestScheme:
         result = _connect().scheme.validate("H")
         assert isinstance(result, ContextSchemeValidateResult)
         assert result.result.valid is False and len(result.result.errors) == 1
-        assert result.result.errors[0].did_you_mean == ["HIGH"]
+        assert result.result.errors[0].did_you_mean[0].concept_id == "HIGH"
         assert result.result.recognition is not None
-        assert result.result.recognition["inputFormat"] == "marking/banner"
-        assert result.result.recognition["role"] == "whole"
-        assert json.loads(route.calls.last.request.content) == {"input": "H"}
+        assert result.result.recognition.input_format == "marking/banner"
+        assert result.result.recognition.role == "whole"
+        assert json.loads(route.calls.last.request.content) == {"marking": "H"}
 
     @respx.mock
     def test_validate_takes_facts_as_stated_without_text(self):
@@ -1454,7 +1474,7 @@ class TestScheme:
         )
         _connect().scheme.validate(
             assertions=[Assertion(categoryId="level", conceptId="H")],
-            context={"role": "whole"},
+            role="whole",
         )
         # The route refuses a body that carries both, so facts go out alone.
         assert json.loads(route.calls.last.request.content) == {
@@ -1466,7 +1486,7 @@ class TestScheme:
                     "source": "parse",
                 }
             ],
-            "context": {"role": "whole"},
+            "role": "whole",
         }
 
     @pytest.mark.parametrize(
@@ -1526,16 +1546,16 @@ class TestScheme:
         result = _connect().scheme.explain(
             "H",
             assertions=[Assertion(categoryId="level", conceptId="H")],
-            context={"role": "whole"},
+            role="whole",
             output_format="marking/banner",
         )
         assert isinstance(result, ContextSchemeExplainResult)
         assert result.result.entries[0].rule_id == "high-needs-staff"
         assert result.result.rendered == "H"
         body = json.loads(route.calls.last.request.content)
-        assert body["input"] == "H"
+        assert body["marking"] == "H"
         assert body["outputFormat"] == "marking/banner"
-        assert body["context"] == {"role": "whole"}
+        assert body["role"] == "whole"
         assert body["assertions"][0]["conceptId"] == "H"
 
     @respx.mock
@@ -1546,9 +1566,9 @@ class TestScheme:
             )
         )
         ctx = _connect()
-        ctx.scheme.validate("H//A", parts=["A"])
+        ctx.scheme.validate("H//A", document=MarkingDocument(parts=["A"]))
         body = json.loads(route.calls.last.request.content)
-        assert body["parts"] == ["A"]
+        assert body["document"]["parts"] == ["A"]
 
         ctx.scheme.validate("H//A")
         body = json.loads(route.calls.last.request.content)
@@ -1568,6 +1588,7 @@ class TestScheme:
                                 "categoryId": "level",
                                 "description": "high",
                                 "name": "High",
+                                "kind": "concept",
                                 "group": "",
                                 "selected": False,
                                 "order": 0,
@@ -1597,7 +1618,7 @@ class TestScheme:
         result = _connect().scheme.aggregate(["L", "H"])
         assert isinstance(result, ContextSchemeAggregateResult)
         assert result.result.rendered == "H"
-        assert json.loads(route.calls.last.request.content)["inputs"] == ["L", "H"]
+        assert json.loads(route.calls.last.request.content)["markings"] == ["L", "H"]
 
     @respx.mock
     def test_aggregate_assertions(self):
@@ -1617,15 +1638,15 @@ class TestScheme:
                 ],
             ],
             output_format="full",
-            surface="portion",
+            scope="portion",
         )
         assert isinstance(result, ContextSchemeAggregateResult)
         assert result.result.rendered == "HIGH"
         body = json.loads(route.calls.last.request.content)
         # The assertion-set path is mutually exclusive with `inputs`.
-        assert "inputs" not in body
+        assert "markings" not in body
         assert body["outputFormat"] == "full"
-        assert body["surface"] == "portion"
+        assert body["scope"] == "portion"
         assert "format" not in body
         assert body["assertionSets"][1][1]["value"] == "ABCXYZ"
 
@@ -1639,17 +1660,17 @@ class TestScheme:
                         "results": [
                             {
                                 "marking": "H",
-                                "start": 5,
-                                "end": 6,
-                                "type": "marking/banner",
+                                "span": {"start": 5, "end": 6},
+                                "defaultOutputFormat": "marking/banner",
+                                "proposedFixes": [],
                                 "wrapped": False,
                                 "role": "whole",
-                                "result": _validate_result(
+                                "validation": _validate_result(
                                     recognition={
                                         "status": "complete",
                                         "inputFormat": "marking/banner",
                                         "role": "whole",
-                                        "surface": "marking",
+                                        "scope": "marking",
                                         "unmatched": [],
                                     }
                                 ),
@@ -1677,10 +1698,10 @@ class TestScheme:
         match = result.result.results[0]
         # A region carries what validate answers for it, so the view it was
         # read as and its role are on the region without a second call.
-        assert match.type == "marking/banner"
-        assert match.result.recognition is not None
-        assert match.result.recognition["inputFormat"] == match.type
-        assert not hasattr(match.result, "proposed_fixes")
+        assert match.default_output_format == "marking/banner"
+        assert match.validation.recognition is not None
+        assert match.validation.recognition.input_format == match.default_output_format
+        assert match.proposed_fixes == []
         assert [(s.start, s.end) for s in result.result.unmarked] == [(0, 4)]
 
     @respx.mock
@@ -1699,11 +1720,14 @@ class TestScheme:
                 headers=_HDR,
             )
         )
-        _connect().scheme.scan("field text", whole="H", parts=["L"])
+        _connect().scheme.scan(
+            "field text",
+            document=ScanDocumentMarkings(whole=MarkingInput(marking="H"), parts=["L"]),
+        )
         body = json.loads(route.calls.last.request.content)
-        assert body["document"] == {"whole": "H", "parts": ["L"]}
+        assert body["document"] == {"whole": {"marking": "H"}, "parts": ["L"]}
         # An empty parts list is a real answer: the document holds none.
-        _connect().scheme.scan("field text", parts=[])
+        _connect().scheme.scan("field text", document=ScanDocumentMarkings(parts=[]))
         body = json.loads(route.calls.last.request.content)
         assert body["document"] == {"parts": []}
 
@@ -1719,7 +1743,7 @@ class TestScheme:
         route = respx.post(_ctx_url("scheme/render")).mock(
             return_value=httpx.Response(
                 200,
-                json=_envelope({"result": "LEVEL-HIGH", "assessment": assessment}),
+                json=_envelope({"rendered": "LEVEL-HIGH", "assessment": assessment}),
                 headers=_HDR,
             )
         )
@@ -1735,8 +1759,11 @@ class TestScheme:
             a, output_format="banner", preservation="full"
         )
         assert isinstance(rendered, ContextSchemeRenderResult)
-        assert rendered.result.result == "LEVEL-HIGH"
-        assert rendered.result.assessment == assessment
+        assert rendered.result.rendered == "LEVEL-HIGH"
+        assert (
+            rendered.result.assessment.model_dump(by_alias=True, exclude_none=True)
+            == assessment
+        )
         body = json.loads(route.calls.last.request.content)
         assert body["assertions"][0]["conceptId"] == "L_H"
         assert body["outputFormat"] == "banner"
@@ -1841,7 +1868,7 @@ class TestScheme:
                 200,
                 json=_envelope(
                     {
-                        "result": "H",
+                        "rendered": "H",
                         "assessment": {
                             "emitted": [],
                             "omitted": [],
@@ -1873,9 +1900,9 @@ class TestScheme:
             return_value=httpx.Response(
                 400,
                 json={
-                    "error": "render would lose facts",
-                    "code": "RENDER_NOT_PRESERVING",
-                    "detail": "omitted authority AUTH-X=A&B",
+                    "message": "The output cannot preserve every assertion.",
+                    "code": "INVALID_INPUT",
+                    "detail": {"field": "/preservation"},
                 },
                 headers=_HDR,
             )
@@ -1890,8 +1917,8 @@ class TestScheme:
         with pytest.raises(EzClassifyClientError) as caught:
             _connect().scheme.render([assertion], preservation="full")
         assert caught.value.status_code == 400
-        assert caught.value.code == "RENDER_NOT_PRESERVING"
-        assert caught.value.detail == "omitted authority AUTH-X=A&B"
+        assert caught.value.code == "INVALID_INPUT"
+        assert caught.value.detail.field == "/preservation"
 
     @respx.mock
     def test_describe_concept_with_view_param(self):
@@ -2063,7 +2090,7 @@ _SUMMARY_BODY = {
     "referenceSurfaceLabel": {"singular": "Handbook", "plural": "Handbooks"},
     # `embeddedMarking` is omitted, which is how the contract says a scheme
     # declares that inline marking is off.
-    "defaultRenderFormat": "banner",
+    "defaultOutputFormat": "banner",
 }
 
 _GRAMMAR_BODY = {"caseSensitive": False, "stripWhitespace": True}
@@ -2096,9 +2123,9 @@ class TestSchemeResources:
                     "embeddedMarking": [
                         {"pattern": "\\(([^)]+)\\)", "template": "({marking}) "}
                     ],
-                    "defaultRenderFormat": "banner",
-                    "defaultPartRenderFormat": "portion",
-                    "defaultWholeRenderFormat": "banner",
+                    "defaultOutputFormat": "banner",
+                    "defaultPartOutputFormat": "portion",
+                    "defaultWholeOutputFormat": "banner",
                 },
                 headers=_HDR,
             )
@@ -2111,13 +2138,13 @@ class TestSchemeResources:
         assert summary.id == "levels"
         assert summary.has_parts is True
         assert summary.has_whole_category_requirements is True
-        assert summary.default_render_format == "banner"
-        assert summary.default_part_render_format == "portion"
-        assert summary.default_whole_render_format == "banner"
+        assert summary.default_output_format == "banner"
+        assert summary.default_part_output_format == "portion"
+        assert summary.default_whole_output_format == "banner"
         assert summary.reference_surface_label.singular == "Handbook"
         # A list of embedded marking styles.
         assert summary.embedded_marking is not None
-        assert summary.embedded_marking[0]["template"] == "({marking}) "
+        assert summary.embedded_marking[0].template == "({marking}) "
 
     @respx.mock
     def test_summary_decodes_has_parts_false(self):
@@ -2168,7 +2195,7 @@ class TestSchemeResources:
         assert concepts[0].guidance == "Use sparingly."
         assert concepts[0].rules_referencing == ["H needs STAFF."]
         assert concepts[0].text_input is not None
-        assert concepts[0].text_input["label"] == "Name"
+        assert concepts[0].text_input.label == "Name"
 
     @respx.mock
     def test_scheme_rows_parse_with_the_optional_fields_omitted(self):
@@ -2195,7 +2222,7 @@ class TestSchemeResources:
         assert concept.text_input is None
 
         category = client.scheme.categories()[0]
-        assert category.required is None and category.single is None
+        assert category.required is False and category.single is None
         assert category.scopes is None and category.position is None
         assert category.hierarchy_root is None
 
@@ -2214,8 +2241,7 @@ class TestSchemeResources:
         assert isinstance(categories[0], CategoryView)
         assert categories[0].label == "Level" and categories[0].required is True
         assert categories[0].position == 1
-        # `rollup` is untyped on the wire; a bare string must survive.
-        assert categories[0].rollup == "max"
+        assert categories[0].sort == ["position", "alphabetical"]
 
     @respx.mock
     def test_formats(self):
@@ -2610,13 +2636,13 @@ class TestGuide:
                 json=_envelope(
                     [
                         {
-                            "rule": {
-                                "id": "r1",
-                                "name": "Rule",
-                                "outcome": {"rendered": "H"},
-                            },
+                            "rule": _rule("guide", "g1"),
+                            "name": "Rule",
+                            "outcome": {"rendered": "H"},
                             "matchedKeywords": ["secret"],
-                            "spans": [{"keyword": "secret", "start": 0, "end": 6}],
+                            "spans": [
+                                {"label": "secret", "span": {"start": 0, "end": 6}}
+                            ],
                             "guideId": "g1",
                         }
                     ]
@@ -2628,7 +2654,7 @@ class TestGuide:
         assert (
             isinstance(result, ContextGuideScanResult)
             and len(result.result) == 1
-            and result.result[0].rule.id == "r1"
+            and result.result[0].rule.rule_id == "r1"
         )
         assert "schemeId" not in json.loads(route.calls.last.request.content)
 
@@ -2639,17 +2665,21 @@ class TestGuide:
                 200,
                 json=_envelope(
                     {
-                        "aggregatedMarking": "H",
+                        "targets": [
+                            {
+                                "scheme": _artifact("scheme", "s"),
+                                "rendered": "H",
+                                "effectiveMarkings": ["H"],
+                            }
+                        ],
                         "selectedRules": [
                             {
-                                "id": "r1",
+                                "rule": _rule("guide", "g1"),
                                 "name": "Rule",
                                 "outcome": {"rendered": "H"},
                             }
                         ],
                         "activeComputedRules": [],
-                        "effectiveMarkings": ["H"],
-                        "guideId": "g1",
                         "breakdown": [],
                         "contributingBreakdown": [],
                     }
@@ -2659,9 +2689,9 @@ class TestGuide:
         )
         result = _connect().guide.evaluate("g1", "r1")
         assert isinstance(result, ContextGuideEvaluationResult)
-        assert result.result.aggregated_marking == "H"
+        assert result.result.targets[0].rendered == "H"
         body = json.loads(route.calls.last.request.content)
-        assert body["guideId"] == "g1" and "schemeId" not in body
+        assert body == {"selections": [{"guideId": "g1", "ruleIds": ["r1"]}]}
 
     @respx.mock
     def test_evaluate_many(self):
@@ -2670,10 +2700,15 @@ class TestGuide:
                 200,
                 json=_envelope(
                     {
-                        "aggregatedMarking": "H",
+                        "targets": [
+                            {
+                                "scheme": _artifact("scheme", "s"),
+                                "rendered": "H",
+                                "effectiveMarkings": ["H"],
+                            }
+                        ],
                         "selectedRules": [],
                         "activeComputedRules": [],
-                        "effectiveMarkings": ["H"],
                         "breakdown": [],
                         "contributingBreakdown": [],
                     }
@@ -2682,14 +2717,14 @@ class TestGuide:
             )
         )
         result = _connect().guide.evaluate_many(
-            GuideRuleSelection(guide_id="g1", rule_id="r2"),
-            GuideRuleSelection(guide_id="g2", rule_id="r2"),
+            GuideSelection(guide_id="g1", rule_ids=["r2"]),
+            GuideSelection(guide_id="g2", rule_ids=["r2"]),
         )
-        assert result.result.aggregated_marking == "H"
+        assert result.result.targets[0].rendered == "H"
         assert json.loads(route.calls.last.request.content) == {
             "selections": [
-                {"guideId": "g1", "ruleId": "r2"},
-                {"guideId": "g2", "ruleId": "r2"},
+                {"guideId": "g1", "ruleIds": ["r2"]},
+                {"guideId": "g2", "ruleIds": ["r2"]},
             ]
         }
 
@@ -2698,14 +2733,18 @@ class TestGuide:
         route = respx.post(_ctx_url("guide/evaluate")).mock(
             return_value=httpx.Response(
                 404,
-                json={"error": "Guide not found", "code": "guide_not_found"},
+                json={
+                    "message": "Guide not found",
+                    "code": "NOT_FOUND",
+                    "detail": {"resource": {"kind": "guide", "id": "g1"}},
+                },
                 headers={_COMPOSITION: _FIRST},
             )
         )
         with pytest.raises(GuideNotFoundError):
-            _connect().guide.evaluate_many(GuideRuleSelection(guide_id=" ", rule_id=""))
+            _connect().guide.evaluate_many(GuideSelection(guide_id=" ", rule_ids=[""]))
         assert json.loads(route.calls.last.request.content) == {
-            "selections": [{"guideId": " ", "ruleId": ""}]
+            "selections": [{"guideId": " ", "ruleIds": [""]}]
         }
 
     @pytest.mark.parametrize("guide_id", ["no-such-guide", ""])
@@ -2722,7 +2761,11 @@ class TestGuide:
         view = respx.get(_ctx_url("guide/view")).mock(
             return_value=httpx.Response(
                 404,
-                json={"error": "Guide not found", "code": "guide_not_found"},
+                json={
+                    "message": "Guide not found",
+                    "code": "NOT_FOUND",
+                    "detail": {"resource": {"kind": "guide", "id": "g1"}},
+                },
                 headers={_COMPOSITION: _FIRST},
             )
         )
@@ -2904,8 +2947,17 @@ class TestAccess:
                 json=_envelope(
                     {
                         "marking": "HIGH/I",
-                        "assertions": [],
-                        "assertionDisplays": [],
+                        "assertions": [
+                            {
+                                "assertion": {
+                                    "categoryId": "level",
+                                    "conceptId": "high",
+                                    "source": "parse",
+                                    "confidence": "certain",
+                                },
+                                "display": "HIGH",
+                            }
+                        ],
                         "access": _artifact("access", "ap"),
                         "scheme": _artifact("scheme", "s"),
                         "appliedRules": [_rule("access", "ap")],
@@ -2921,6 +2973,8 @@ class TestAccess:
         result = _connect().access.describe_requirements("HIGH/I")
         assert isinstance(result, ContextAccessRequirementsResult)
         assert result.result.combined_attributes_needed == ["team"]
+        assert result.result.assertions[0].assertion.concept_id == "high"
+        assert result.result.assertions[0].display == "HIGH"
 
     @respx.mock
     def test_rules(self):
@@ -2939,7 +2993,7 @@ class TestAccess:
             return_value=httpx.Response(200, json={"rules": [rule]}, headers=_HDR)
         )
         result = _connect().access.rules()
-        assert isinstance(result, CtxAccessRulesResponseBody)
+        assert isinstance(result, AccessRules)
         assert result.rules[0].name == "Internal"
         assert route.called
 
@@ -2974,8 +3028,11 @@ class TestCrosswalk:
             )
         )
         result = _connect().crosswalk.describe()
-        assert isinstance(result, CtxCrosswalkDescribeResponseBody)
-        assert result.crosswalks == [crosswalk]
+        assert isinstance(result, CrosswalkDescription)
+        assert [
+            row.model_dump(by_alias=True, exclude_none=True)
+            for row in result.crosswalks
+        ] == [crosswalk]
         assert route.called
 
     @respx.mock
@@ -2991,7 +3048,7 @@ class TestCrosswalk:
             "state-to-district", marking="LEVEL-HIGH"
         )
         assert isinstance(result, ContextCrosswalkTranslationResult)
-        assert result.result["status"] == "completed"
+        assert result.result.status == "complete"
         assert json.loads(route.calls.last.request.content) == {
             "crosswalkId": "state-to-district",
             "marking": "LEVEL-HIGH",
@@ -3010,7 +3067,7 @@ class TestCrosswalk:
             "state-to-district",
             assertions=[Assertion(categoryId="level", conceptId="high")],
         )
-        assert result.result["status"] == "completed"
+        assert result.result.status == "complete"
         assert "assertions" in json.loads(route.calls.last.request.content)
 
     @respx.mock
@@ -3037,7 +3094,7 @@ def _audit_validation(
         "recognition": {
             "status": "complete",
             "role": role,
-            "surface": "marking",
+            "scope": "marking",
             "unmatched": [],
         },
         "valid": True,
@@ -3063,6 +3120,19 @@ class TestDocument:
                         "sources": [],
                     },
                     "operationLimitations": [],
+                    "responseProjection": {
+                        "profile": "full",
+                        "detailsComplete": True,
+                        "omittedFields": [],
+                        "counts": {
+                            "nominations": 0,
+                            "evidenceSpans": 0,
+                            "guideUnits": 0,
+                            "accessRuleResults": 0,
+                            "contentRequirements": 0,
+                            "contextRequirements": 0,
+                        },
+                    },
                     "result": {
                         "whole": "HIGH/I",
                         "wholes": [
@@ -3070,7 +3140,6 @@ class TestDocument:
                                 "marking": "HIGH/I",
                                 "start": 0,
                                 "end": 6,
-                                "offsetEncoding": "utf-8-bytes",
                             }
                         ],
                         "wholeValidation": _audit_validation("HIGH/I"),
@@ -3080,8 +3149,7 @@ class TestDocument:
                                 "text": "para",
                                 "start": 10,
                                 "end": 14,
-                                "offsetEncoding": "utf-8-bytes",
-                                "scopeId": "part:1",
+                                "unitId": "part:1",
                                 "validation": _audit_validation(
                                     "MED", inputWasValid=False, role="part"
                                 ),
@@ -3097,11 +3165,10 @@ class TestDocument:
                         },
                         "unmarkedSpans": [
                             {
-                                "scopeId": "unmarked-1",
+                                "unitId": "unmarked-1",
                                 "start": 20,
                                 "end": 25,
                                 "text": "extra",
-                                "offsetEncoding": "utf-8-bytes",
                             }
                         ],
                         "proceduralFlags": ["unmarked-content"],
@@ -3120,13 +3187,13 @@ class TestDocument:
         assert isinstance(result, ContextDocumentAuditResult)
         report = result.result
         assert report.whole == "HIGH/I" and len(report.wholes) == 1
-        assert len(report.parts) == 1 and report.parts[0].scope_id == "part:1"
+        assert len(report.parts) == 1 and report.parts[0].unit_id == "part:1"
         # Each audited marking carries its facts and how it was read, so a
         # caller rolls up or checks access without reading it a second time.
         part = report.parts[0].validation
         assert part.valid is True and part.input_was_valid is False
         assert part.assertions[0].concept_id == "MED"
-        assert part.recognition["role"] == "part"
+        assert part.recognition.role == "part"
         assert report.whole_validation is not None
         assert report.whole_validation.input_was_valid is True
         assert report.whole_covers_parts is not None
@@ -3142,9 +3209,9 @@ class TestErrors:
             return_value=httpx.Response(
                 400,
                 json={
-                    "error": "The finding is not in the submitted document.",
+                    "message": "The finding is not in the submitted document.",
                     "code": "INVALID_INPUT",
-                    "detail": "unknown-finding",
+                    "detail": {"reason": "unknown-finding"},
                 },
             )
         )
@@ -3156,7 +3223,7 @@ class TestErrors:
                 determination={"findingId": "finding:9", "decision": "accepted"},
             )
         assert exc_info.value.code == "INVALID_INPUT"
-        assert exc_info.value.detail == "unknown-finding"
+        assert exc_info.value.detail.reason == "unknown-finding"
         assert "The finding is not in the submitted document" in str(exc_info.value)
 
     @respx.mock

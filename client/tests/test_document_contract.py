@@ -55,10 +55,9 @@ def _audit() -> dict:
         "wholeCoversParts": None,
         "unmarkedSpans": [
             {
-                "scopeId": "unmarked-1",
+                "unitId": "unmarked-1",
                 "start": 0,
                 "end": 3,
-                "offsetEncoding": "utf-8-bytes",
             }
         ],
         "proceduralFlags": ["unmarked-text-present"],
@@ -121,8 +120,8 @@ def test_audit_returns_typed_envelope_and_preserves_omissions() -> None:
             200,
             json={
                 "resolution": _resolution(),
-                "result": _audit(),
                 "responseProjection": _projection(),
+                "result": _audit(),
             },
             headers=HEADERS,
         )
@@ -138,7 +137,7 @@ def test_audit_returns_typed_envelope_and_preserves_omissions() -> None:
     assert result.resolution.resolved_version == "1.0.0"
     assert result.result.document_digest == "sha256:document"
     assert result.result.unmarked_spans[0].text is None
-    assert result.result.unmarked_spans[0].offset_encoding == "utf-8-bytes"
+    assert result.result.unmarked_spans[0].unit_id == "unmarked-1"
     assert result.response_projection is not None
     assert result.response_projection.counts.evidence_spans == 1
     body = json.loads(route.calls.last.request.content)
@@ -185,11 +184,11 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
                 "rule": _rule(),
                 "ruleName": "High data",
                 "reference": "4.2",
-                "passage": {"start": 0, "end": 9, "offsetEncoding": "utf-8-bytes"},
+                "passage": {"start": 0, "end": 9},
                 "evidence": [_evidence()],
                 "proposedAssertions": [{"categoryId": "level", "conceptId": "HIGH"}],
                 "proposedRendered": "HIGH",
-                "scopeId": "document",
+                "unitId": "document",
                 "covered": False,
                 "rationale": "Keyword match.",
             }
@@ -212,10 +211,9 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
         ],
         "units": [
             {
-                "scopeId": "document",
+                "unitId": "document",
                 "start": 0,
                 "end": 9,
-                "offsetEncoding": "utf-8-bytes",
                 "determined": None,
                 "projected": None,
             }
@@ -226,24 +224,8 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
         "granted": False,
         "rules": [
             {
-                "ruleIndex": 0,
                 "name": "Allow team",
-                "granted": False,
-                "skipped": False,
-                "activation": {
-                    "matched": True,
-                    "assertions": [{"categoryId": "level", "conceptId": "HIGH"}],
-                    "contextPaths": ["mission.team"],
-                },
-                "comparisons": [
-                    {
-                        "left": {"source": "subject", "path": "team"},
-                        "operator": "equals",
-                        "right": {"source": "context", "path": "mission.team"},
-                        "matched": False,
-                        "missing": ["blue"],
-                    }
-                ],
+                "outcome": "denied",
                 "rule": _rule(),
                 "reason": "Team mismatch.",
             }
@@ -253,6 +235,7 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
     result = ContextDocumentAuditResult.from_dict(
         {
             "resolution": _resolution(),
+            "responseProjection": _projection(),
             "result": audit,
         }
     )
@@ -261,6 +244,7 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
     decision = ContextAccessDecisionResult.from_dict(
         {
             "resolution": _resolution(),
+            "responseProjection": _projection(),
             "result": decision_payload,
         }
     ).result
@@ -268,10 +252,11 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
     assert nomination.reference == "4.2"
     assert nomination.passage.end == 9
     assert nomination.proposed_rendered == "HIGH"
-    assert nomination.scope_id == "document"
+    assert nomination.unit_id == "document"
     assert nomination.covered is False
-    assert result.result.unmarked_spans[0].scope_id == "unmarked-1"
-    assert decision.rules[0].comparisons[0].missing == ["blue"]
+    assert result.result.unmarked_spans[0].unit_id == "unmarked-1"
+    assert decision.rules[0].outcome == "denied"
+    assert decision.rules[0].reason == "Team mismatch."
 
     malformed = _audit()
     del malformed["documentDigest"]
@@ -279,18 +264,18 @@ def test_full_nested_document_models_are_lossless_and_strict() -> None:
         ContextDocumentAuditResult.from_dict(
             {
                 "resolution": _resolution(),
+                "responseProjection": _projection(),
                 "result": malformed,
             }
         )
 
     malformed = _audit()
-    malformed["unmarkedSpans"] = [
-        {"start": 0, "end": 1, "offsetEncoding": "utf-16-code-units"}
-    ]
+    malformed["unmarkedSpans"] = [{"start": 0, "unitId": "unit-1"}]
     with pytest.raises(ValidationError):
         ContextDocumentAuditResult.from_dict(
             {
                 "resolution": _resolution(),
+                "responseProjection": _projection(),
                 "result": malformed,
             }
         )
@@ -303,6 +288,7 @@ def test_typed_guide_determinations_serialize_to_canonical_wire_shape() -> None:
             200,
             json={
                 "resolution": _resolution(),
+                "responseProjection": _projection(),
                 "result": _audit(),
             },
             headers=HEADERS,
@@ -334,7 +320,11 @@ def test_audit_sends_the_document_date_and_the_actor() -> None:
     route = respx.post(f"{ROOT}/document/audit").mock(
         return_value=httpx.Response(
             200,
-            json={"resolution": _resolution(), "result": _audit()},
+            json={
+                "resolution": _resolution(),
+                "responseProjection": _projection(),
+                "result": _audit(),
+            },
             headers=HEADERS,
         )
     )
@@ -355,7 +345,11 @@ def test_audit_omits_the_document_date_and_actor_when_not_given() -> None:
     route = respx.post(f"{ROOT}/document/audit").mock(
         return_value=httpx.Response(
             200,
-            json={"resolution": _resolution(), "result": _audit()},
+            json={
+                "resolution": _resolution(),
+                "responseProjection": _projection(),
+                "result": _audit(),
+            },
             headers=HEADERS,
         )
     )
@@ -391,7 +385,7 @@ def _record() -> dict:
             "assertions": [{"categoryId": "level", "conceptId": "HIGH"}],
             "surfaces": [
                 {
-                    "scopeId": "authority",
+                    "scope": "authority",
                     "label": "Authority",
                     "rendered": "Guide 4.2",
                     "valid": True,
@@ -411,6 +405,7 @@ def _record() -> dict:
 def _decision_answer(recorded: bool = True) -> dict:
     return {
         "resolution": _resolution(),
+        "responseProjection": _projection(),
         "result": {"recorded": recorded, "record": _record(), "report": _audit()},
     }
 
@@ -483,8 +478,8 @@ def test_decide_sends_inputs_as_given_and_surfaces_the_runtimes_refusal(
             400,
             json={
                 "code": "INVALID_INPUT",
-                "detail": detail,
-                "error": "invalid_input",
+                "detail": {"reason": detail},
+                "message": "Invalid input.",
             },
         )
     )
@@ -501,7 +496,7 @@ def test_decide_sends_inputs_as_given_and_surfaces_the_runtimes_refusal(
                 },
             )
 
-    assert raised.value.detail == detail
+    assert raised.value.detail.reason == detail
     assert json.loads(route.calls.last.request.content) == {
         "text": "text",
         "actor": {"id": "  ", "name": "A\nB"},
@@ -564,8 +559,8 @@ def test_decide_surfaces_the_unknown_finding_refusal_by_detail() -> None:
             400,
             json={
                 "code": "INVALID_INPUT",
-                "detail": "unknown-finding",
-                "error": "invalid_input",
+                "detail": {"reason": "unknown-finding"},
+                "message": "Invalid input.",
             },
         )
     )
@@ -577,7 +572,7 @@ def test_decide_surfaces_the_unknown_finding_refusal_by_detail() -> None:
         )
 
     assert caught.value.status_code == 400
-    assert caught.value.detail == "unknown-finding"
+    assert caught.value.detail.reason == "unknown-finding"
 
 
 @respx.mock
@@ -600,3 +595,22 @@ def test_decide_refuses_an_answer_without_its_record() -> None:
 def test_the_actor_refuses_an_unknown_keyword() -> None:
     with pytest.raises(ValidationError):
         GuideActor(id="a", name="A", title="Analyst")
+
+
+@pytest.mark.parametrize("operation", ["audit", "decide"])
+@respx.mock
+def test_unpaired_surrogate_is_refused_before_sending_the_document(operation):
+    with _connect() as ctx, pytest.raises(InvalidInputError) as failure:
+        text = "entry \ud800"
+        if operation == "audit":
+            ctx.document.audit(text)
+        else:
+            ctx.document.decide(
+                text,
+                actor={"id": "a", "name": "A"},
+                determination={"findingId": "finding:1", "decision": "accepted"},
+            )
+    assert failure.value.code == "INVALID_INPUT"
+    assert failure.value.detail.reason == "invalid-unicode"
+    assert failure.value.detail.field == "/text"
+    assert all(call.request.method == "GET" for call in respx.calls)

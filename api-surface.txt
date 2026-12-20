@@ -10,7 +10,7 @@
 package ezclassify-rest-client (client/ezclassify_rest_client)
 
 module ezclassify_rest_client
-  __all__ = [AccessComparisonResult, AccessDecision, AccessOperand, AccessRequirementsDescription, AccessRuleActivation, AccessRuleDescription, AccessRuleResult, AggregateExplanation, AggregateResult, ArtifactReference, Assertion, AssertionReference, AssertionSupport, AssessmentLimitation, AuditPart, AuditWhole, BodyLimitError, CategoryView, Change, ConceptColor, ConceptDescription, ConceptView, Confidence, ContentEvidenceSpan, ContextAccessDecisionResult, ContextAccessRequirementsResult, ContextComponent, ContextCrosswalkTranslationResult, ContextDescription, ContextDocumentAuditResult, ContextDocumentDecisionResult, ContextGuideEvaluationResult, ContextGuideScanResult, ContextGuideViewResult, ContextResolution, ContextSchemeAggregateResult, ContextSchemeConceptDescriptionResult, ContextSchemeCoverageResult, ContextSchemeDescriptor, ContextSchemeDiffResult, ContextSchemeExplainResult, ContextSchemeNoticesResult, ContextSchemeProcessResult, ContextSchemeRenderResult, ContextSchemeScanResult, ContextSchemeSuggestForCategoriesResult, ContextSchemeSuggestResult, ContextSchemeValidateResult, ContextSchemeViewResult, CoverageReport, CtxAccess, CtxAccessRulesResponseBody, CtxCrosswalk, CtxCrosswalkDescribeResponseBody, CtxDocument, CtxGuide, CtxScheme, CtxSchemes, DiffResult, DocumentAuditReport, DocumentDecisionResult, DocumentGuideAssessment, DocumentPassage, DocumentResponseCounts, DocumentResponseProjection, DocumentWholeSurface, EngineWarning, EvaluationResult, ExplanationTrace, EzClassifyClient, EzClassifyClientError, EzClassifyContext, Fix, FixConceptReference, FormatView, GuideActor, GuideBasis, GuideBreakdownEntry, GuideCompiledDetail, GuideCompiledResult, GuideComputedRule, GuideContentEvaluation, GuideDecisionRecord, GuideDecisionResult, GuideDeterminationInput, GuideFactReference, GuideFindingDetermination, GuideNomination, GuideNotFoundError, GuideRule, GuideRuleSelection, GuideScanResult, GuideScanSpan, GuideScopeCoverage, GuideSummary, GuideUnitEvaluation, InvalidInputError, LabelPresetView, MalformedResponseError, ManualGuideSelection, ManualGuideSelectionInput, MarkingValidation, Notice, PingResult, ProcessResult, ReferenceSurfaceLabel, RenderResponse, RenderedSurface, RequestTimeoutError, RestClientCredentials, RuleReference, ScanLimits, ScanMatch, ScanResponseBody, ScanUnmarkedSpan, SchemeScope, SchemeSummary, ServerTimeoutError, ServiceUnavailableError, StructuralView, StructuralViewCategory, SuggestResult, Suggestion, Term, TraceEntry, TraceInference, TraceRepair, TraceValidationIssue, UnmarkedSpan, UnreadMark, ValidateResult, ValidationError, WorkLimitError, connect_context, utf8_byte_offset, utf8_index]
+  __all__ = [AccessDecision, AccessRequirementsDescription, AccessRuleDescription, AccessRuleResult, AccessRules, AggregateDocument, AggregateExplanation, AggregateResult, ArtifactReference, Assertion, AssertionReference, AssertionSupport, AssessmentLimitation, BodyLimitError, CalendarDateValueEncoding, CategoryView, Change, CheckCoverageResult, CompositeEncodingField, CompositeValueEncoding, ConceptColor, ConceptDescription, ConceptModernization, ConceptNotice, ConceptSuggestion, ConceptView, ConditionResult, Confidence, ContentEvidenceSpan, ContextAccessCheckRequest, ContextAccessDecisionResult, ContextAccessDescribeRequirementsRequest, ContextAccessRequirementsResult, ContextComponentDescriptor, ContextCrosswalkCandidate, ContextCrosswalkDescriptor, ContextCrosswalkSelection, ContextCrosswalkTranslateRequest, ContextCrosswalkTranslationResult, ContextDescription, ContextDocumentAuditRequest, ContextDocumentAuditResult, ContextDocumentDecisionRequest, ContextDocumentDecisionResult, ContextGuideEvaluateRequest, ContextGuideEvaluationResult, ContextGuideScanRequest, ContextGuideScanResult, ContextGuideViewResult, ContextList, ContextResolution, ContextSchemeAggregateRequest, ContextSchemeAggregateResult, ContextSchemeApplyPresetRequest, ContextSchemeCheckCoverageRequest, ContextSchemeConceptDescriptionResult, ContextSchemeCoverageResult, ContextSchemeDescriptor, ContextSchemeDiffRequest, ContextSchemeDiffResult, ContextSchemeExplainRequest, ContextSchemeExplainResult, ContextSchemeNoticesRequest, ContextSchemeNoticesResult, ContextSchemeProcessRequest, ContextSchemeProcessResult, ContextSchemeRenderRequest, ContextSchemeRenderResult, ContextSchemeScanRequest, ContextSchemeScanResult, ContextSchemeSuggestForCategoriesRequest, ContextSchemeSuggestForCategoriesResult, ContextSchemeSuggestRequest, ContextSchemeSuggestResult, ContextSchemeValidateRequest, ContextSchemeValidateResult, ContextSchemeViewResult, ContextVersions, CrosswalkCompletedTranslationResult, CrosswalkDescription, CrosswalkForbidMatch, CrosswalkForbiddenTranslationResult, CrosswalkMapping, CrosswalkMappingForbidMatch, CrosswalkOutcome, CrosswalkSelectionForbidMatch, CrosswalkSelectionOutcome, CrosswalkTranslationResult, CtxAccess, CtxCrosswalk, CtxDocument, CtxGuide, CtxScheme, CtxSchemes, DiffResult, DisplayedAssertion, DocumentAuditReport, DocumentDecisionResult, DocumentGuideAssessment, DocumentMarkingRequirements, DocumentPartAssessment, DocumentPassage, DocumentResponseCounts, DocumentResponseProjection, DocumentUnmarkedSpan, DocumentWholeOccurrence, DocumentWholeSurface, EachAffix, EmbeddedMarkingStyle, ErrorDetail, ErrorResource, ErrorResponse, EvaluationResult, ExplanationTrace, EzClassifyClient, EzClassifyClientError, EzClassifyContext, Fix, FormatHeaderAssociation, FormatSyntax, FormatView, GuideActor, GuideBasis, GuideBreakdownEntry, GuideCompiledDetail, GuideCompiledResult, GuideComputedRule, GuideContentEvaluation, GuideDecisionRecord, GuideDecisionResult, GuideDeterminationInput, GuideDuration, GuideFactReference, GuideFindingDetermination, GuideNomination, GuideNotFoundError, GuideRule, GuideRuleLink, GuideRuleOutcome, GuideRuleView, GuideScanResult, GuideScanSpan, GuideSelection, GuideStructuralView, GuideSummary, GuideTargetResult, GuideUnitCoverage, GuideUnitEvaluation, GuideViewCategory, Health, InputSpan, InvalidInputError, LabelPresetView, MalformedResponseError, ManualGuideSelection, ManualGuideSelectionInput, MarkingDocument, MarkingInput, MarkingValidation, Notice, PresetSuggestion, ProcessResult, Readiness, RecognitionCorrection, RecognitionResult, RecognitionWithCorrections, ReferenceSurfaceLabel, RenderAssessment, RenderFieldConflict, RenderResult, RenderedSurface, RequestTimeoutError, ResponseInfo, RestClientCredentials, RoleFormats, RuleReference, ScanDocumentMarkings, ScanLimits, ScanOutcome, ScanResult, SchemeScope, SchemeStructuralView, SchemeSummary, SchemeViewCategory, ServerTimeoutError, ServiceUnavailableError, SuggestResult, Suggestion, SuggestionRequirement, Term, TextInput, TextSpan, TextValueEncoding, TierComposition, TraceEntry, TraceInference, TraceRepair, TraceValidationIssue, UnreadMark, UnrepresentableFact, UnrepresentableOutput, UnrepresentableValue, ValidateResult, ValidationError, ValueEncoding, Warning, WorkLimitError, connect_context, utf8_byte_offset, utf8_index, utf8_slice]
 
 module ezclassify_rest_client.client
   APPLICATION_ID_HEADER = "x-ezclassify-application-id"
@@ -18,24 +18,25 @@ module ezclassify_rest_client.client
   class EzClassifyClient
     def __enter__(self) -> "EzClassifyClient"
     def __exit__(self, *_: Any) -> None
-    def __init__(self, base_url: str, *, timeout: float = 30.0, headers: Dict[str, str] | None = None, credentials: RestClientCredentials | None = None, application_id: str | None = None) -> None
+    def __init__(self, base_url: str, *, timeout: float = 30.0, headers: Dict[str, str] | None = None, credentials: RestClientCredentials | None = None, application_id: str | None = None, on_response: Callable[[ResponseInfo], None] | None = None) -> None
     def close(self) -> None
     def context(self, context_id: str, context_version: str | None = None, *, disable_cache: bool = False) -> "EzClassifyContext"
     def engine_spec_version(self) -> str
     def list_context_versions(self, context_id: str) -> List[str]
     def list_contexts(self) -> List[str]
-    def ping(self) -> PingResult
+    def ping(self) -> Health
   class EzClassifyClientError(Exception)
-    def __init__(self, message: str, status_code: int = 0, *, code: str | None = None, detail: str | None = None, payload: Dict[str, Any] | None = None, retry_after: float | None = None) -> None
+    def __init__(self, message: str, status_code: int = 0, *, code: str | None = None, detail: ErrorDetail | None = None, request_id: str | None = None, payload: Dict[str, Any] | None = None, retry_after: float | None = None) -> None
   class GuideNotFoundError(EzClassifyClientError)
   class InvalidInputError(EzClassifyClientError)
   class MalformedResponseError(EzClassifyClientError)
     def __init__(self, message: str, status_code: int, *, path: str) -> None
-  @dataclass class PingResult
-    engine_sha: str
-    engine_version: str
-    git_tag: str
   class RequestTimeoutError(EzClassifyClientError, TimeoutError)
+  @dataclass(frozen=True) class ResponseInfo
+    method: str
+    path: str
+    request_id: str | None
+    status_code: int
   @dataclass(frozen=True) class RestClientCredentials
     def __post_init__(self) -> None
     access_token: str | None = None
@@ -43,20 +44,20 @@ module ezclassify_rest_client.client
   class ServerTimeoutError(EzClassifyClientError)
   class ServiceUnavailableError(EzClassifyClientError)
   class WorkLimitError(EzClassifyClientError)
-    def __init__(self, message: str, status_code: int = 413, *, code: str | None = None, detail: str | None = None, payload: Dict[str, Any] | None = None, retry_after: float | None = None) -> None
+    def __init__(self, message: str, status_code: int = 413, *, code: str | None = None, detail: ErrorDetail | None = None, request_id: str | None = None, payload: Dict[str, Any] | None = None, retry_after: float | None = None) -> None
   logger = logging.getLogger(__name__)
   def validate_application_id(application_id: str) -> str
 
 module ezclassify_rest_client.context
   class CtxAccess
     def __init__(self, ctx: EzClassifyContext) -> None
-    def check(self, data_assertions: List[Assertion], user_attributes: Dict[str, Any], *, context: Dict[str, Any] | None = None) -> ContextAccessDecisionResult
-    def check_by_marking(self, marking: str, user_attributes: Dict[str, Any], *, context: Dict[str, Any] | None = None) -> ContextAccessDecisionResult
+    def check(self, assertions: List[Assertion], user_attributes: Dict[str, Any], *, environment: Dict[str, Any] | None = None) -> ContextAccessDecisionResult
+    def check_by_marking(self, marking: str, user_attributes: Dict[str, Any], *, assertions: List[Assertion] | None = None, environment: Dict[str, Any] | None = None) -> ContextAccessDecisionResult
     def describe_requirements(self, marking: str, *, assertions: List[Assertion] | None = None) -> ContextAccessRequirementsResult
-    def rules(self) -> CtxAccessRulesResponseBody
+    def rules(self) -> AccessRules
   class CtxCrosswalk
     def __init__(self, ctx: EzClassifyContext) -> None
-    def describe(self) -> CtxCrosswalkDescribeResponseBody
+    def describe(self) -> CrosswalkDescription
     @overload def translate(self, crosswalk_id: str, *, marking: str) -> ContextCrosswalkTranslationResult
     @overload def translate(self, crosswalk_id: str, *, assertions: List[Assertion]) -> ContextCrosswalkTranslationResult
     def translate(self, crosswalk_id: str, *, marking: str | None = None, assertions: List[Assertion] | None = None) -> ContextCrosswalkTranslationResult
@@ -67,35 +68,35 @@ module ezclassify_rest_client.context
   class CtxGuide
     def __init__(self, ctx: EzClassifyContext) -> None
     def evaluate(self, guide_id: str, *rule_ids: str) -> ContextGuideEvaluationResult
-    def evaluate_many(self, *selections: GuideRuleSelection) -> ContextGuideEvaluationResult
+    def evaluate_many(self, *selections: GuideSelection) -> ContextGuideEvaluationResult
     def scan(self, text: str, guide_id: Optional[str] = None) -> ContextGuideScanResult
     def view(self, guide_id: Optional[str] = None) -> ContextGuideViewResult
   class CtxScheme
     def __init__(self, ctx: EzClassifyContext, key: Optional[str] = None) -> None
-    def aggregate(self, markings: List[str], *, output_format: str | None = None, surface: str | None = None, input_format: str | None = None, context: Dict[str, Any] | None = None) -> ContextSchemeAggregateResult
-    def aggregate_assertions(self, assertion_sets: List[List[Assertion]], *, output_format: str | None = None, surface: str | None = None, context: Dict[str, Any] | None = None) -> ContextSchemeAggregateResult
+    def aggregate(self, markings: List[str], *, output_format: str | None = None, scope: str | None = None, input_format: str | None = None, role: Literal["whole", "part"] | None = None, document: AggregateDocument | None = None) -> ContextSchemeAggregateResult
+    def aggregate_assertions(self, assertion_sets: List[List[Assertion]], *, output_format: str | None = None, scope: str | None = None, role: Literal["whole", "part"] | None = None, document: AggregateDocument | None = None) -> ContextSchemeAggregateResult
     def apply_preset(self, preset_id: str, *, output_format: str | None = None) -> ContextSchemeValidateResult
     def categories(self) -> List[CategoryView]
-    def check_coverage(self, children: List[str], parent: str, *, output_format: str | None = None, input_format: str | None = None) -> ContextSchemeCoverageResult
+    def check_coverage(self, whole: str, parts: List[str], *, output_format: str | None = None, input_format: str | None = None) -> ContextSchemeCoverageResult
     def concepts(self) -> List[ConceptView]
     def describe_concept(self, concept_id: str, category_id: str, view: Optional[str] = None) -> ContextSchemeConceptDescriptionResult
     def diff(self, marking_a: str, marking_b: str, *, input_format: str | None = None) -> ContextSchemeDiffResult
-    def explain(self, marking: str, *, output_format: str | None = None, surface: str | None = None, input_format: str | None = None, assertions: List[Assertion] | None = None, context: Dict[str, Any] | None = None, parts: List[str] | None = None) -> ContextSchemeExplainResult
+    def explain(self, marking: str | None = None, *, output_format: str | None = None, scope: str | None = None, input_format: str | None = None, assertions: List[Assertion] | None = None, role: Literal["whole", "part"] | None = None, document: MarkingDocument | None = None) -> ContextSchemeExplainResult
     def formats(self) -> List[FormatView]
     def label_presets(self) -> List[LabelPresetView]
     def notices(self, assertions: List[Assertion]) -> ContextSchemeNoticesResult
-    def process(self, marking: str, *, output_format: str | None = None, surface: str | None = None, input_format: str | None = None, assertions: List[Assertion] | None = None, context: Dict[str, Any] | None = None, parts: List[str] | None = None, outputs: List[str] | None = None, suggest_for: List[str] | None = None, evaluate_conditions: List[str] | None = None) -> ContextSchemeProcessResult
+    def process(self, marking: str | None = None, *, output_format: str | None = None, scope: str | None = None, input_format: str | None = None, assertions: List[Assertion] | None = None, role: Literal["whole", "part"] | None = None, document: MarkingDocument | None = None, outputs: List[str] | None = None, suggest_for: List[str] | None = None, evaluate_conditions: List[str] | None = None) -> ContextSchemeProcessResult
     def render(self, assertions: List[Assertion], *, output_format: str | None = None, preservation: Literal["projection", "full"] | None = None) -> ContextSchemeRenderResult
-    def scan(self, text: str, *, output_format: str | None = None, input_format: str | None = None, whole: str | None = None, parts: List[str] | None = None) -> ContextSchemeScanResult
+    def scan(self, text: str, *, output_format: str | None = None, input_format: str | None = None, document: ScanDocumentMarkings | None = None) -> ContextSchemeScanResult
     def scopes(self) -> List[SchemeScope]
-    @overload def suggest(self, partial: str, *, output_format: str | None = None, surface: str | None = None, input_format: str | None = None, filter: str | None = None, include_gated: bool | None = None) -> ContextSchemeSuggestResult
-    @overload def suggest(self, *, assertions: List[Assertion], output_format: str | None = None, surface: str | None = None, filter: str | None = None, include_gated: bool | None = None) -> ContextSchemeSuggestResult
-    def suggest(self, partial: str | None = None, *, output_format: str | None = None, surface: str | None = None, input_format: str | None = None, filter: str | None = None, assertions: List[Assertion] | None = None, include_gated: bool | None = None) -> ContextSchemeSuggestResult
-    def suggest_for_categories(self, assertions: List[Assertion], category_ids: List[str], *, output_format: str | None = None, surface: str | None = None) -> ContextSchemeSuggestForCategoriesResult
+    @overload def suggest(self, marking: str | None = None, *, output_format: str | None = None, scope: str | None = None, input_format: str | None = None, filter: str | None = None, include_gated: bool | None = None) -> ContextSchemeSuggestResult
+    @overload def suggest(self, *, assertions: List[Assertion], output_format: str | None = None, scope: str | None = None, filter: str | None = None, include_gated: bool | None = None) -> ContextSchemeSuggestResult
+    def suggest(self, marking: str | None = None, *, output_format: str | None = None, scope: str | None = None, input_format: str | None = None, filter: str | None = None, assertions: List[Assertion] | None = None, include_gated: bool | None = None) -> ContextSchemeSuggestResult
+    def suggest_for_categories(self, assertions: List[Assertion], category_ids: List[str], *, output_format: str | None = None, scope: str | None = None) -> ContextSchemeSuggestForCategoriesResult
     def summary(self) -> SchemeSummary
-    @overload def validate(self, marking: str, *, output_format: str | None = None, surface: str | None = None, input_format: str | None = None, context: Dict[str, Any] | None = None, parts: List[str] | None = None) -> ContextSchemeValidateResult
-    @overload def validate(self, *, assertions: List[Assertion], output_format: str | None = None, surface: str | None = None, context: Dict[str, Any] | None = None, parts: List[str] | None = None) -> ContextSchemeValidateResult
-    def validate(self, marking: str | None = None, *, assertions: List[Assertion] | None = None, output_format: str | None = None, surface: str | None = None, input_format: str | None = None, context: Dict[str, Any] | None = None, parts: List[str] | None = None) -> ContextSchemeValidateResult
+    @overload def validate(self, marking: str | None = None, *, output_format: str | None = None, scope: str | None = None, input_format: str | None = None, role: Literal["whole", "part"] | None = None, document: MarkingDocument | None = None) -> ContextSchemeValidateResult
+    @overload def validate(self, *, assertions: List[Assertion], output_format: str | None = None, scope: str | None = None, role: Literal["whole", "part"] | None = None, document: MarkingDocument | None = None) -> ContextSchemeValidateResult
+    def validate(self, marking: str | None = None, *, assertions: List[Assertion] | None = None, output_format: str | None = None, scope: str | None = None, input_format: str | None = None, role: Literal["whole", "part"] | None = None, document: MarkingDocument | None = None) -> ContextSchemeValidateResult
     def view(self) -> ContextSchemeViewResult
   class CtxSchemes
     def __init__(self, ctx: EzClassifyContext) -> None
@@ -103,7 +104,7 @@ module ezclassify_rest_client.context
   class EzClassifyContext
     def __enter__(self) -> "EzClassifyContext"
     def __exit__(self, *_: Any) -> None
-    def __init__(self, base_url: str, *, context_id: str, context_version: str | None = None, timeout: float = 30.0, headers: Dict[str, str] | None = None, credentials: RestClientCredentials | None = None, application_id: str | None = None, disable_cache: bool = False) -> None
+    def __init__(self, base_url: str, *, context_id: str, context_version: str | None = None, timeout: float = 30.0, headers: Dict[str, str] | None = None, credentials: RestClientCredentials | None = None, application_id: str | None = None, on_response: Callable[[ResponseInfo], None] | None = None, disable_cache: bool = False) -> None
     def clear_cache(self) -> None
     def close(self) -> None
     @property def context_id(self) -> str
@@ -111,54 +112,29 @@ module ezclassify_rest_client.context
     def resolve(self) -> None
     @property def resolved_version(self) -> Optional[str]
     @property def version(self) -> Optional[str]
-  def connect_context(base_url: str, *, context_id: str, context_version: str | None = None, timeout: float = 30.0, headers: Dict[str, str] | None = None, credentials: RestClientCredentials | None = None, application_id: str | None = None, disable_cache: bool = False) -> "EzClassifyContext"
+  def connect_context(base_url: str, *, context_id: str, context_version: str | None = None, timeout: float = 30.0, headers: Dict[str, str] | None = None, credentials: RestClientCredentials | None = None, application_id: str | None = None, on_response: Callable[[ResponseInfo], None] | None = None, disable_cache: bool = False) -> "EzClassifyContext"
 
 module ezclassify_rest_client.models
-  class AccessComparisonResult(_WireModel)
-    def __init__(self, /, **data: Any) -> None
-    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    left: AccessOperand
-    matched: StrictBool
-    missing: Optional[List[Any]] = None
-    model_config = ConfigDict(populate_by_name=True)
-    operator: str
-    right: AccessOperand
   class AccessDecision(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     granted: StrictBool
     model_config = ConfigDict(populate_by_name=True)
     rules: List[AccessRuleResult]
-    warnings: List[EngineWarning]
-  class AccessOperand(_WireModel)
-    def __init__(self, /, **data: Any) -> None
-    assertions: Optional[List[AssertionReference]] = None
-    category_id: Optional[str] = Field(default=None, alias='categoryId')
-    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    model_config = ConfigDict(populate_by_name=True)
-    path: Optional[str] = None
-    source: Union[Literal['subject', 'context', 'assertion', 'literal'], str]
-    value: Optional[Any] = None
+    warnings: List[Warning]
   class AccessRequirementsDescription(_WireModel)
     def __init__(self, /, **data: Any) -> None
     access: ArtifactReference
     applied_rules: List[RuleReference] = Field(alias='appliedRules')
-    assertion_displays: List[str] = Field(alias='assertionDisplays')
-    assertions: List[Assertion]
+    assertions: List[DisplayedAssertion]
     combined_attributes_needed: List[str] = Field(alias='combinedAttributesNeeded')
     combined_requirement_text: str = Field(alias='combinedRequirementText')
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     marking: Optional[str] = None
     model_config = ConfigDict(populate_by_name=True)
     rules: List[AccessRuleDescription]
     scheme: ArtifactReference
-  class AccessRuleActivation(_WireModel)
-    def __init__(self, /, **data: Any) -> None
-    assertions: List[AssertionReference]
-    context_paths: List[str] = Field(alias='contextPaths')
-    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    matched: StrictBool
-    model_config = ConfigDict(populate_by_name=True)
   class AccessRuleDescription(_WireModel)
     def __init__(self, /, **data: Any) -> None
     access: ArtifactReference
@@ -175,31 +151,31 @@ module ezclassify_rest_client.models
     when_text: Optional[str] = Field(default=None, alias='whenText')
   class AccessRuleResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    activation: AccessRuleActivation
-    comparisons: List[AccessComparisonResult]
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    granted: StrictBool
     model_config = ConfigDict(populate_by_name=True)
-    modernized_from: Optional[List[Dict[str, Any]]] = Field(default=None, alias='modernizedFrom')
+    modernized_from: Optional[List[ConceptModernization]] = Field(default=None, alias='modernizedFrom')
     name: str
+    outcome: Union[Literal['granted', 'not-applicable', 'denied'], str]
     reason: Optional[str] = None
     rule: RuleReference
-    rule_index: int = Field(alias='ruleIndex')
-    skipped: StrictBool
+  class AccessRules(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    marking: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True)
+    rules: List[AccessRuleDescription]
+  class AggregateDocument(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    whole: Optional[MarkingInput] = None
   class AggregateExplanation(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    categories: Optional[List[str]] = None
-    category: str
+    category_id: str = Field(alias='categoryId')
     concepts: Optional[List[str]] = None
-    fallback_applied: Optional[str] = Field(default=None, alias='fallbackApplied')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    intersection: Optional[List[str]] = None
     model_config = ConfigDict(populate_by_name=True)
-    operation: str
-    pipeline_id: Optional[str] = Field(default=None, alias='pipelineId')
     reason: str
-    scheme_id: Optional[str] = Field(default=None, alias='schemeId')
-    step: Optional[int] = None
   class AggregateResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     applied_fixes: List[Change] = Field(alias='appliedFixes')
@@ -210,10 +186,9 @@ module ezclassify_rest_client.models
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     notices: List[Notice]
-    proposed_fixes: List[Fix] = Field(alias='proposedFixes')
     rendered: str
     valid: StrictBool
-    warnings: List[EngineWarning]
+    warnings: List[Warning]
   class ArtifactReference(_WireModel)
     def __init__(self, /, **data: Any) -> None
     digest: Optional[str] = None
@@ -231,6 +206,7 @@ module ezclassify_rest_client.models
     model_config = ConfigDict(populate_by_name=True)
     replaced_concept_id: Optional[str] = Field(default=None, alias='replacedConceptId')
     source: str = "parse"
+    source_code: Optional[str] = Field(default=None, alias='sourceCode')
     source_rule: Optional[str] = Field(default=None, alias='sourceRule')
     value: Optional[str] = None
   class AssertionReference(_WireModel)
@@ -256,26 +232,14 @@ module ezclassify_rest_client.models
     model_config = ConfigDict(populate_by_name=True)
     reason: str
     scope: Optional[str] = None
-  class AuditPart(_WireModel)
+  class CalendarDateValueEncoding(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    end: int
+    accepts: List[Union[Literal['YYYYMMDD', 'YYYY-MM-DD'], str]]
+    canonical: Literal['YYYY-MM-DD']
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    marking: str
     model_config = ConfigDict(populate_by_name=True)
-    offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
-    scope_id: str = Field(alias='scopeId')
-    start: int
-    text: Optional[str] = None
-    validation: MarkingValidation
-  class AuditWhole(_WireModel)
-    def __init__(self, /, **data: Any) -> None
-    end: int
-    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    marking: str
-    model_config = ConfigDict(populate_by_name=True)
-    offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
-    start: int
-    surfaces: Optional[List[DocumentWholeSurface]] = None
+    type: Literal['calendar-date']
+    views: Optional[Dict[str, Union[Literal['YYYYMMDD', 'YYYY-MM-DD'], str]]] = None
   class CategoryView(_WireModel)
     def __init__(self, /, **data: Any) -> None
     default_concept: Optional[str] = Field(default=None, alias='defaultConcept')
@@ -286,21 +250,52 @@ module ezclassify_rest_client.models
     model_config = ConfigDict(populate_by_name=True)
     position: Optional[float] = None
     position_overrides: Optional[Dict[str, float]] = Field(default=None, alias='positionOverrides')
-    required: Optional[StrictBool] = None
-    rollup: Any
+    required: StrictBool
     scopes: Optional[List[str]] = None
     single: Optional[StrictBool] = None
-    sort: Optional[Union[str, List[str]]] = None
+    sort: Optional[List[Union[Literal['position', 'alphabetical'], str]]] = None
   class Change(_WireModel)
     def __init__(self, /, **data: Any) -> None
     action: Union[Literal['add', 'remove', 'replace', 'reorder'], str]
-    add: Optional[List[FixConceptReference]] = None
+    adds: Optional[List[AssertionReference]] = None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    kind: str
     message: str
     model_config = ConfigDict(populate_by_name=True)
-    remove: Optional[List[FixConceptReference]] = None
-    rule_id: str = Field(alias='ruleId')
+    removes: Optional[List[AssertionReference]] = None
+    rule_id: Optional[str] = Field(default=None, alias='ruleId')
     trigger_concept_ids: Optional[List[str]] = Field(default=None, alias='triggerConceptIds')
+  class CheckCoverageResult(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    covered: StrictBool
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
+    excess: List[Assertion]
+    excess_labels: List[str] = Field(alias='excessLabels')
+    explanations: Optional[List[AggregateExplanation]] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    missing: List[Assertion]
+    missing_labels: List[str] = Field(alias='missingLabels')
+    model_config = ConfigDict(populate_by_name=True)
+    refusals: Optional[List[ValidationError]] = None
+    rendered: str
+  class CompositeEncodingField(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    concepts: Optional[List[str]] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    name: str
+    prefix: Optional[str] = None
+    required: Optional[StrictBool] = None
+    suffix: Optional[str] = None
+    type: Union[Literal['text', 'concept'], str]
+    view: Optional[str] = None
+  class CompositeValueEncoding(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    fields: List[CompositeEncodingField]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    separator: Optional[str] = None
+    type: Literal['composite']
   class ConceptColor(_WireModel)
     def __init__(self, /, **data: Any) -> None
     background: str
@@ -318,6 +313,40 @@ module ezclassify_rest_client.models
     model_config = ConfigDict(populate_by_name=True)
     name: str
     rules: Optional[List[str]] = None
+  class ConceptModernization(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    concept_display: str = Field(alias='conceptDisplay')
+    concept_id: str = Field(alias='conceptId')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    replaced_concept_display: str = Field(alias='replacedConceptDisplay')
+    replaced_concept_id: str = Field(alias='replacedConceptId')
+  class ConceptNotice(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    required: StrictBool
+    text: str
+    type: Union[Literal['warning', 'admonition'], str]
+    views: Optional[Dict[str, str]] = None
+  class ConceptSuggestion(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    category_id: str = Field(alias='categoryId')
+    concept_id: str = Field(alias='conceptId')
+    depth: Optional[int] = None
+    description: str
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    gated: Optional[StrictBool] = None
+    group: str
+    kind: Literal['concept']
+    label: str
+    model_config = ConfigDict(populate_by_name=True)
+    name: str
+    order: int
+    requires: Optional[List[SuggestionRequirement]] = None
+    selected: StrictBool
+    source: Optional[Union[Literal['parse', 'alias'], str]] = None
+    views: Dict[str, str]
   class ConceptView(_WireModel)
     def __init__(self, /, **data: Any) -> None
     aliases: List[str]
@@ -334,15 +363,21 @@ module ezclassify_rest_client.models
     members: Optional[List[str]] = None
     model_config = ConfigDict(populate_by_name=True)
     name: str
-    notices: Optional[List[Dict[str, Any]]] = None
+    notices: Optional[List[ConceptNotice]] = None
     parents: List[str]
     position: float
     rank: Optional[float] = None
     rules_referencing: Optional[List[str]] = Field(default=None, alias='rulesReferencing')
     scopes: Optional[List[str]] = None
-    text_input: Optional[Dict[str, Any]] = Field(default=None, alias='textInput')
+    text_input: Optional[TextInput] = Field(default=None, alias='textInput')
     tier: Optional[str] = None
     views: Dict[str, str]
+  class ConditionResult(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    name: str
+    outcome: Union[Literal['holds', 'fails', 'unsettled'], str]
   class Confidence(str, Enum)
     certain = 'certain'
     inferred = 'inferred'
@@ -356,83 +391,167 @@ module ezclassify_rest_client.models
     offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
     rule: RuleReference
     start: int
+  class ContextAccessCheckRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: Optional[List[Assertion]] = None
+    environment: Optional[Dict[str, Any]] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    marking: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    user_attributes: Dict[str, Any] = Field(alias='userAttributes')
   class ContextAccessDecisionResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: AccessDecision
+  class ContextAccessDescribeRequirementsRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: Optional[List[Assertion]] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    marking: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
   class ContextAccessRequirementsResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: AccessRequirementsDescription
-  class ContextComponent(_WireModel)
+  class ContextComponentDescriptor(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     id: str
-    layers: Optional[List[ContextComponent]] = None
+    layers: Optional[List[ContextComponentDescriptor]] = None
     model_config = ConfigDict(populate_by_name=True)
     resolved_version: str = Field(alias='resolvedVersion')
     version: str
+  class ContextCrosswalkCandidate(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    authority: Optional[str] = None
+    citation: Optional[str] = None
+    disposition: Union[Literal['carry', 'review', 'omit', 'forbid'], str]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    guidance: Optional[str] = None
+    id: str
+    mappings: Optional[List[CrosswalkMapping]] = None
+    model_config = ConfigDict(populate_by_name=True)
+    reason: str
+    targets: Optional[List[str]] = None
+    trigger: str
+  class ContextCrosswalkDescriptor(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    citation: Optional[str] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    guidance: Optional[str] = None
+    id: str
+    mappings: List[CrosswalkMapping]
+    marking: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True)
+    name: str
+    selections: List[ContextCrosswalkSelection]
+    source: str
+    target: str
+    version: str
+  class ContextCrosswalkSelection(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    candidates: List[ContextCrosswalkCandidate]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    id: str
+    model_config = ConfigDict(populate_by_name=True)
+    strategy: Union[Literal['first-match', 'most-matches'], str]
+  class ContextCrosswalkTranslateRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: Optional[List[Assertion]] = None
+    crosswalk_id: str = Field(alias='crosswalkId')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    marking: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
   class ContextCrosswalkTranslationResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
-    result: Dict[str, Any]
+    result: CrosswalkTranslationResult
   class ContextDescription(_ContextDescriptionMixin)
     def __init__(self, /, **data: Any) -> None
-    access: Optional[ContextComponent] = None
-    crosswalks: List[ContextComponent] = Field(default_factory=list)
+    access: Optional[ContextComponentDescriptor] = None
+    crosswalks: List[ContextComponentDescriptor] = Field(default_factory=list)
     description: Optional[str] = None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    guides: List[ContextComponent] = Field(default_factory=list)
+    guides: List[ContextComponentDescriptor] = Field(default_factory=list)
     id: str
-    @property def layers(self) -> List["ContextComponent"]
+    @property def layers(self) -> List["ContextComponentDescriptor"]
     model_config = ConfigDict(populate_by_name=True)
-    scheme: ContextComponent
+    scheme: ContextComponentDescriptor
     schemes: List[ContextSchemeDescriptor]
     version: str
+  class ContextDocumentAuditRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    actor: Optional[GuideActor] = None
+    document_date: Optional[str] = Field(default=None, alias='documentDate')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    guide_determinations: Optional[GuideDeterminationInput] = Field(default=None, alias='guideDeterminations')
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    response_profile: Optional[Literal['summary', 'standard', 'full']] = Field(default=None, alias='responseProfile')
+    text: str
   class ContextDocumentAuditResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
+    response_projection: DocumentResponseProjection = Field(alias='responseProjection')
     result: DocumentAuditReport
+  class ContextDocumentDecisionRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    actor: GuideActor
+    determination: GuideFindingDetermination
+    document_date: Optional[str] = Field(default=None, alias='documentDate')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    guide_determinations: Optional[GuideDeterminationInput] = Field(default=None, alias='guideDeterminations')
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    response_profile: Optional[Literal['summary', 'standard', 'full']] = Field(default=None, alias='responseProfile')
+    text: str
   class ContextDocumentDecisionResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
+    response_projection: DocumentResponseProjection = Field(alias='responseProjection')
     result: DocumentDecisionResult
+  class ContextGuideEvaluateRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    selections: List[GuideSelection]
   class ContextGuideEvaluationResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: EvaluationResult
+  class ContextGuideScanRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    guide_id: Optional[str] = Field(default=None, alias='guideId')
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    text: str
   class ContextGuideScanResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: List[GuideScanResult]
   class ContextGuideViewResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
-    result: StructuralView
+    result: GuideStructuralView
+  class ContextList(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    contexts: List[str]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
   class ContextResolution(_WireModel)
     def __init__(self, /, **data: Any) -> None
     artifacts: List[ArtifactReference]
@@ -441,27 +560,49 @@ module ezclassify_rest_client.models
     model_config = ConfigDict(populate_by_name=True)
     requested_version: Optional[str] = Field(default=None, alias='requestedVersion')
     resolved_version: str = Field(alias='resolvedVersion')
+  class ContextSchemeAggregateRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertion_sets: Optional[List[List[Assertion]]] = Field(default=None, alias='assertionSets')
+    document: Optional[AggregateDocument] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    input_format: Optional[str] = Field(default=None, alias='inputFormat')
+    markings: Optional[List[str]] = None
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    output_format: Optional[str] = Field(default=None, alias='outputFormat')
+    role: Optional[Literal['whole', 'part']] = None
+    scope: Optional[str] = None
   class ContextSchemeAggregateResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: AggregateResult
+  class ContextSchemeApplyPresetRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    output_format: Optional[str] = Field(default=None, alias='outputFormat')
+    preset_id: str = Field(alias='presetId')
+  class ContextSchemeCheckCoverageRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    input_format: Optional[str] = Field(default=None, alias='inputFormat')
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    output_format: Optional[str] = Field(default=None, alias='outputFormat')
+    parts: List[str]
+    whole: str
   class ContextSchemeConceptDescriptionResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: ConceptDescription
   class ContextSchemeCoverageResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
-    result: CoverageReport
+    result: CheckCoverageResult
   class ContextSchemeDescriptor(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
@@ -470,99 +611,244 @@ module ezclassify_rest_client.models
     roles: List[Union[Literal['primary', 'crosswalk-source', 'crosswalk-target', 'additional'], str]]
     selector: str
     version: str
+  class ContextSchemeDiffRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    a: str
+    b: str
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    input_format: Optional[str] = Field(default=None, alias='inputFormat')
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
   class ContextSchemeDiffResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: DiffResult
+  class ContextSchemeExplainRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: Optional[List[Assertion]] = None
+    document: Optional[MarkingDocument] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    input_format: Optional[str] = Field(default=None, alias='inputFormat')
+    marking: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    output_format: Optional[str] = Field(default=None, alias='outputFormat')
+    role: Optional[Literal['whole', 'part']] = None
+    scope: Optional[str] = None
   class ContextSchemeExplainResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: ExplanationTrace
+  class ContextSchemeNoticesRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: List[Assertion]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
   class ContextSchemeNoticesResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: List[Notice]
+  class ContextSchemeProcessRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: Optional[List[Assertion]] = None
+    document: Optional[MarkingDocument] = None
+    evaluate_conditions: Optional[List[str]] = Field(default=None, alias='evaluateConditions')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    input_format: Optional[str] = Field(default=None, alias='inputFormat')
+    marking: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    output_format: Optional[str] = Field(default=None, alias='outputFormat')
+    outputs: Optional[List[str]] = None
+    role: Optional[Literal['whole', 'part']] = None
+    scope: Optional[str] = None
+    suggest_for: Optional[List[str]] = Field(default=None, alias='suggestFor')
   class ContextSchemeProcessResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: ProcessResult
+  class ContextSchemeRenderRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: List[Assertion]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    output_format: Optional[str] = Field(default=None, alias='outputFormat')
+    preservation: Optional[Literal['projection', 'full']] = None
   class ContextSchemeRenderResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
-    result: RenderResponse
+    result: RenderResult
+  class ContextSchemeScanRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    document: Optional[ScanDocumentMarkings] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    input_format: Optional[str] = Field(default=None, alias='inputFormat')
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    output_format: Optional[str] = Field(default=None, alias='outputFormat')
+    text: str
   class ContextSchemeScanResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
-    result: ScanResponseBody
+    result: ScanOutcome
+  class ContextSchemeSuggestForCategoriesRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: List[Assertion]
+    category_ids: List[str] = Field(alias='categoryIds')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    output_format: Optional[str] = Field(default=None, alias='outputFormat')
+    scope: Optional[str] = None
   class ContextSchemeSuggestForCategoriesResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: Dict[str, SuggestResult]
+  class ContextSchemeSuggestRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: Optional[List[Assertion]] = None
+    filter: Optional[str] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    include_gated: Optional[StrictBool] = Field(default=None, alias='includeGated')
+    input_format: Optional[str] = Field(default=None, alias='inputFormat')
+    marking: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    output_format: Optional[str] = Field(default=None, alias='outputFormat')
+    scope: Optional[str] = None
   class ContextSchemeSuggestResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: SuggestResult
+  class ContextSchemeValidateRequest(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: Optional[List[Assertion]] = None
+    document: Optional[MarkingDocument] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    input_format: Optional[str] = Field(default=None, alias='inputFormat')
+    marking: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    output_format: Optional[str] = Field(default=None, alias='outputFormat')
+    role: Optional[Literal['whole', 'part']] = None
+    scope: Optional[str] = None
   class ContextSchemeValidateResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
     result: ValidateResult
   class ContextSchemeViewResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     resolution: ContextResolution
-    response_projection: Optional[DocumentResponseProjection] = Field(default=None, alias='responseProjection')
-    result: StructuralView
-  class CoverageReport(_WireModel)
-    def __init__(self, /, **data: Any) -> None
-    covered: StrictBool
-    excess: List[Assertion]
-    excess_labels: List[str] = Field(alias='excessLabels')
-    explanations: Optional[List[AggregateExplanation]] = None
-    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    missing: List[Assertion]
-    missing_labels: List[str] = Field(alias='missingLabels')
-    model_config = ConfigDict(populate_by_name=True)
-    refusals: Optional[List[ValidationError]] = None
-    rendered: str
-  class CtxAccessRulesResponseBody(_WireModel)
+    result: SchemeStructuralView
+  class ContextVersions(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    marking: Optional[str] = None
+    id: str
     model_config = ConfigDict(populate_by_name=True)
-    rules: List[AccessRuleDescription]
-  class CtxCrosswalkDescribeResponseBody(_WireModel)
+    versions: List[str]
+  class CrosswalkCompletedTranslationResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    crosswalks: List[Dict[str, Any]]
+    crosswalk: ArtifactReference
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
+    outcomes: List[CrosswalkOutcome]
+    selections: List[CrosswalkSelectionOutcome]
+    source: ValidateResult
+    source_scheme: ArtifactReference = Field(alias='sourceScheme')
+    status: Literal['complete', 'partial', 'invalid-source']
+    target: ValidateResult
+    target_scheme: ArtifactReference = Field(alias='targetScheme')
+  class CrosswalkDescription(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    crosswalks: List[ContextCrosswalkDescriptor]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+  CrosswalkForbidMatch = Annotated[Union[CrosswalkMappingForbidMatch, CrosswalkSelectionForbidMatch], Field(discriminator='kind')]
+  class CrosswalkForbiddenTranslationResult(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    crosswalk: ArtifactReference
+    forbidden_by: List[CrosswalkForbidMatch] = Field(alias='forbiddenBy')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    outcomes: List[CrosswalkOutcome]
+    selections: List[CrosswalkSelectionOutcome]
+    source: ValidateResult
+    source_scheme: ArtifactReference = Field(alias='sourceScheme')
+    status: Literal['forbidden']
+    target_scheme: ArtifactReference = Field(alias='targetScheme')
+  class CrosswalkMapping(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    authority: Optional[str] = None
+    citation: Optional[str] = None
+    disposition: Union[Literal['carry', 'review', 'omit', 'forbid'], str]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    guidance: Optional[str] = None
+    id: str
+    model_config = ConfigDict(populate_by_name=True)
+    reason: str
+    source: str
+    targets: Optional[List[str]] = None
+  class CrosswalkMappingForbidMatch(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    authority: Optional[str] = None
+    citation: Optional[str] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    guidance: Optional[str] = None
+    kind: Literal['mapping']
+    mapping_id: str = Field(alias='mappingId')
+    model_config = ConfigDict(populate_by_name=True)
+    reason: str
+    source: AssertionReference
+  class CrosswalkOutcome(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    authority: Optional[str] = None
+    citation: Optional[str] = None
+    disposition: Union[Union[Literal['carry', 'review', 'omit', 'forbid'], str], Literal['unmapped'], Literal['not-selected']]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    guidance: Optional[str] = None
+    mapping_id: Optional[str] = Field(default=None, alias='mappingId')
+    model_config = ConfigDict(populate_by_name=True)
+    reason: str
+    source: AssertionReference
+    targets: List[AssertionReference]
+  class CrosswalkSelectionForbidMatch(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    authority: Optional[str] = None
+    candidate_id: str = Field(alias='candidateId')
+    citation: Optional[str] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    guidance: Optional[str] = None
+    kind: Literal['selection-candidate']
+    model_config = ConfigDict(populate_by_name=True)
+    reason: str
+    selection_id: str = Field(alias='selectionId')
+    sources: List[AssertionReference]
+  class CrosswalkSelectionOutcome(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    authority: Optional[str] = None
+    candidate_id: str = Field(alias='candidateId')
+    citation: Optional[str] = None
+    disposition: Union[Literal['carry', 'review', 'omit', 'forbid'], str]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    guidance: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True)
+    reason: str
+    selection_id: str = Field(alias='selectionId')
+    targets: List[AssertionReference]
+  CrosswalkTranslationResult = Annotated[Union[CrosswalkCompletedTranslationResult, CrosswalkForbiddenTranslationResult], Field(discriminator='status')]
   class DiffResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     added: List[Assertion]
@@ -570,23 +856,29 @@ module ezclassify_rest_client.models
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     removed: List[Assertion]
+  class DisplayedAssertion(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertion: Assertion
+    display: str
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
   class DocumentAuditReport(_WireModel)
     def __init__(self, /, **data: Any) -> None
     document_digest: str = Field(alias='documentDigest')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     guide_assessment: Optional[DocumentGuideAssessment] = Field(alias='guideAssessment')
     limitations: List[AssessmentLimitation]
-    marking_requirements: Dict[str, Any] = Field(alias='markingRequirements')
+    marking_requirements: DocumentMarkingRequirements = Field(alias='markingRequirements')
     model_config = ConfigDict(populate_by_name=True)
     overall_verdict: Union[Literal['pass', 'inadequate-coverage', 'procedural-gap', 'mixed', 'unmarked'], str] = Field(alias='overallVerdict')
-    parts: List[AuditPart]
+    parts: List[DocumentPartAssessment]
     procedural_flags: List[str] = Field(alias='proceduralFlags')
-    unmarked_spans: List[UnmarkedSpan] = Field(alias='unmarkedSpans')
+    unmarked_spans: List[DocumentUnmarkedSpan] = Field(alias='unmarkedSpans')
     vocabulary: Optional[Dict[str, Term]]
     whole: Optional[str]
-    whole_covers_parts: Optional[CoverageReport] = Field(alias='wholeCoversParts')
+    whole_covers_parts: Optional[CheckCoverageResult] = Field(alias='wholeCoversParts')
     whole_validation: Optional[MarkingValidation] = Field(alias='wholeValidation')
-    wholes: List[AuditWhole]
+    wholes: List[DocumentWholeOccurrence]
   class DocumentDecisionResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
@@ -598,7 +890,7 @@ module ezclassify_rest_client.models
     def __init__(self, /, **data: Any) -> None
     accepted_count: int = Field(alias='acceptedCount')
     determined_required_whole: Optional[GuideCompiledResult] = Field(alias='determinedRequiredWhole')
-    determined_whole_coverage: Optional[CoverageReport] = Field(alias='determinedWholeCoverage')
+    determined_whole_coverage: Optional[CheckCoverageResult] = Field(alias='determinedWholeCoverage')
     evaluation: Optional[GuideContentEvaluation] = None
     evidence_span_count: int = Field(alias='evidenceSpanCount')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
@@ -606,17 +898,33 @@ module ezclassify_rest_client.models
     model_config = ConfigDict(populate_by_name=True)
     nomination_count: int = Field(alias='nominationCount')
     projected_required_whole: Optional[GuideCompiledResult] = Field(alias='projectedRequiredWhole')
-    projected_whole_coverage: Optional[CoverageReport] = Field(alias='projectedWholeCoverage')
+    projected_whole_coverage: Optional[CheckCoverageResult] = Field(alias='projectedWholeCoverage')
     rejected_count: int = Field(alias='rejectedCount')
     status: Union[Literal['not-evaluated', 'no-findings', 'pending-determination', 'determined-sufficient', 'determined-insufficient'], str]
-    unit_coverage: List[GuideScopeCoverage] = Field(alias='unitCoverage')
+    unit_coverage: List[GuideUnitCoverage] = Field(alias='unitCoverage')
     unresolved_count: int = Field(alias='unresolvedCount')
+  class DocumentMarkingRequirements(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    part: StrictBool
+    whole: StrictBool
+    whole_categories: Optional[List[str]] = Field(default=None, alias='wholeCategories')
+  class DocumentPartAssessment(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    end: int
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    marking: str
+    model_config = ConfigDict(populate_by_name=True)
+    start: int
+    text: Optional[str] = None
+    unit_id: str = Field(alias='unitId')
+    validation: MarkingValidation
   class DocumentPassage(_WireModel)
     def __init__(self, /, **data: Any) -> None
     end: int
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
-    offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
     start: int
     text: Optional[str] = None
   class DocumentResponseCounts(_WireModel)
@@ -634,42 +942,78 @@ module ezclassify_rest_client.models
     model_config = ConfigDict(populate_by_name=True)
     omitted_fields: List[str] = Field(alias='omittedFields')
     profile: Union[Literal['summary', 'standard', 'full'], str]
+  class DocumentUnmarkedSpan(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    end: int
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    start: int
+    text: Optional[str] = None
+    unit_id: str = Field(alias='unitId')
+  class DocumentWholeOccurrence(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    end: int
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    marking: str
+    model_config = ConfigDict(populate_by_name=True)
+    start: int
+    surfaces: Optional[List[DocumentWholeSurface]] = None
   class DocumentWholeSurface(_WireModel)
     def __init__(self, /, **data: Any) -> None
     end: int
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     marking: str
     model_config = ConfigDict(populate_by_name=True)
-    offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
+    scope: str
     start: int
-    surface: str
-  class EngineWarning(_WireModel)
+  class EachAffix(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    category_id: Optional[str] = Field(default=None, alias='categoryId')
-    concept_id: Optional[str] = Field(default=None, alias='conceptId')
-    concept_name: Optional[str] = Field(default=None, alias='conceptName')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    kind: Union[Literal['deprecation', 'rule', 'notice'], str]
+    model_config = ConfigDict(populate_by_name=True)
+    prefix: Optional[str] = None
+    suffix: Optional[str] = None
+  class EmbeddedMarkingStyle(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    auto_insert: Optional[Literal['every-paragraph']] = Field(default=None, alias='autoInsert')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    pattern: str
+    template: str
+  class ErrorDetail(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    field: Optional[str] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    limit: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True)
+    parameter: Optional[str] = None
+    reason: Optional[str] = None
+    resource: Optional[ErrorResource] = None
+  class ErrorResource(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    id: str
+    kind: str
+    model_config = ConfigDict(populate_by_name=True)
+  class ErrorResponse(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    code: str
+    detail: Optional[ErrorDetail] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     message: str
     model_config = ConfigDict(populate_by_name=True)
-    replacement: Optional[str] = None
-    replacement_name: Optional[str] = Field(default=None, alias='replacementName')
-    rule_id: Optional[str] = Field(default=None, alias='ruleId')
+    retry_after: Optional[int] = Field(default=None, alias='retryAfter')
   class EvaluationResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     active_computed_rules: List[GuideRule] = Field(alias='activeComputedRules')
-    aggregated_marking: str = Field(alias='aggregatedMarking')
-    aggregated_markings: Optional[Dict[str, str]] = Field(default=None, alias='aggregatedMarkings')
     breakdown: List[GuideBreakdownEntry]
     contributing_breakdown: List[GuideBreakdownEntry] = Field(alias='contributingBreakdown')
-    effective_markings: List[str] = Field(alias='effectiveMarkings')
-    explanations: Optional[List[AggregateExplanation]] = None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    guide_id: Optional[str] = Field(default=None, alias='guideId')
     model_config = ConfigDict(populate_by_name=True)
     selected_rules: List[GuideRule] = Field(alias='selectedRules')
+    targets: List[GuideTargetResult]
   class ExplanationTrace(_WireModel)
     def __init__(self, /, **data: Any) -> None
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
     entries: List[TraceEntry]
     explanations: Optional[List[AggregateExplanation]] = None
     final_assertions: List[Assertion] = Field(alias='finalAssertions')
@@ -683,29 +1027,38 @@ module ezclassify_rest_client.models
     validation_errors: List[TraceValidationIssue] = Field(alias='validationErrors')
   class Fix(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    adds: List[FixConceptReference]
+    adds: List[AssertionReference]
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    keeps: List[FixConceptReference]
+    keeps: List[AssertionReference]
     message: str
     model_config = ConfigDict(populate_by_name=True)
-    removes: List[FixConceptReference]
+    removes: List[AssertionReference]
     rendered: str
-  class FixConceptReference(_WireModel)
+    resolves: List[str]
+  class FormatHeaderAssociation(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    category_id: str = Field(alias='categoryId')
-    concept_id: str = Field(alias='conceptId')
+    category: str
+    concept: str
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    header_category: str = Field(alias='headerCategory')
+    model_config = ConfigDict(populate_by_name=True)
+    position: Union[Literal['prefix', 'suffix'], str]
+  class FormatSyntax(_WireModel)
+    def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
+    type: Union[Literal['text'], Literal['xml-attributes']]
   class FormatView(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    category_each: Optional[Dict[str, Dict[str, Any]]] = Field(default=None, alias='categoryEach')
+    category_each: Optional[Dict[str, EachAffix]] = Field(default=None, alias='categoryEach')
     category_order: List[str] = Field(alias='categoryOrder')
     category_separators: Optional[Dict[str, str]] = Field(default=None, alias='categorySeparators')
-    category_tiers: Optional[Dict[str, List[Dict[str, Any]]]] = Field(default=None, alias='categoryTiers')
+    category_tiers: Optional[Dict[str, List[TierComposition]]] = Field(default=None, alias='categoryTiers')
     category_views: Optional[Dict[str, str]] = Field(default=None, alias='categoryViews')
     default_for: Optional[List[Union[Literal['whole', 'part'], str]]] = Field(default=None, alias='defaultFor')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    headers: Optional[List[Dict[str, Any]]] = None
+    headers: Optional[List[FormatHeaderAssociation]] = None
     id: str
     mode: Union[Literal['inline', 'block'], str]
     model_config = ConfigDict(populate_by_name=True)
@@ -716,7 +1069,7 @@ module ezclassify_rest_client.models
     separator_before: Optional[Dict[str, str]] = Field(default=None, alias='separatorBefore')
     suffix: Optional[str] = None
     surface: str
-    syntax: Optional[Dict[str, Any]] = None
+    syntax: Optional[FormatSyntax] = None
     view: Optional[str] = None
   class GuideActor(_ClosedOnConstruction)
     def __init__(self, /, **data: Any) -> None
@@ -735,7 +1088,7 @@ module ezclassify_rest_client.models
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     is_computed: StrictBool = Field(alias='isComputed')
     model_config = ConfigDict(populate_by_name=True)
-    outcome: Dict[str, Any]
+    outcome: GuideRuleOutcome
     overridden_by: Optional[RuleReference] = Field(default=None, alias='overriddenBy')
     rule: RuleReference
     was_overridden: StrictBool = Field(alias='wasOverridden')
@@ -752,6 +1105,7 @@ module ezclassify_rest_client.models
     computed_rules: List[GuideComputedRule] = Field(alias='computedRules')
     detail: Optional[GuideCompiledDetail] = None
     direct_rules: List[RuleReference] = Field(alias='directRules')
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
     errors: List[ValidationError]
     explanations: Optional[List[AggregateExplanation]] = None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
@@ -761,7 +1115,7 @@ module ezclassify_rest_client.models
     support_ids: List[str] = Field(alias='supportIds')
     surfaces: List[RenderedSurface]
     valid: StrictBool
-    warnings: List[EngineWarning]
+    warnings: List[Warning]
   class GuideComputedRule(_WireModel)
     def __init__(self, /, **data: Any) -> None
     activated_by: List[RuleReference] = Field(alias='activatedBy')
@@ -807,6 +1161,7 @@ module ezclassify_rest_client.models
     def __init__(self, /, **data: Any) -> None
     assertions: List[AssertionReference]
     basis: List[GuideBasis]
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     rendered: str
@@ -817,6 +1172,13 @@ module ezclassify_rest_client.models
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     manual_selections: List[ManualGuideSelectionInput] = Field(alias='manualSelections')
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
+  class GuideDuration(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    event: Optional[str] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    until: Optional[str] = None
+    years: Optional[int] = None
   class GuideFactReference(_WireModel)
     def __init__(self, /, **data: Any) -> None
     fact_id: str = Field(alias='factId')
@@ -835,7 +1197,8 @@ module ezclassify_rest_client.models
     def __init__(self, /, **data: Any) -> None
     covered: StrictBool
     description: Optional[str] = None
-    duration: Optional[Dict[str, Any]] = None
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
+    duration: Optional[GuideDuration] = None
     evidence: List[ContentEvidenceSpan]
     finding_id: str = Field(alias='findingId')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
@@ -848,48 +1211,88 @@ module ezclassify_rest_client.models
     reference: Optional[str] = None
     rule: RuleReference
     rule_name: str = Field(alias='ruleName')
-    scope_id: str = Field(alias='scopeId')
+    unit_id: str = Field(alias='unitId')
   class GuideRule(_WireModel)
     def __init__(self, /, **data: Any) -> None
     category: Optional[str] = None
     description: Optional[str] = None
-    duration: Optional[Dict[str, Any]] = None
+    duration: Optional[GuideDuration] = None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    id: str
     model_config = ConfigDict(populate_by_name=True)
     name: str
-    outcome: Dict[str, Any]
-    overrides: Optional[List[str]] = None
+    outcome: GuideRuleOutcome
+    overrides: Optional[List[RuleReference]] = None
     rationale: Optional[str] = None
     reference: Optional[str] = None
-  class GuideRuleSelection(_WireModel)
+    rule: RuleReference
+  class GuideRuleLink(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    guide_id: str = Field(alias='guideId')
-    model_config = ConfigDict(populate_by_name=True, extra="forbid")
-    rule_id: str = Field(alias='ruleId')
+    model_config = ConfigDict(populate_by_name=True)
+    name: str
+    rule: RuleReference
+  class GuideRuleOutcome(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    concepts: Optional[List[AssertionReference]] = None
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    rendered: Optional[str] = None
+  class GuideRuleView(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    depends_on: List[GuideRuleLink] = Field(alias='dependsOn')
+    description: Optional[str] = None
+    duration: Optional[GuideDuration] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    is_computed: StrictBool = Field(alias='isComputed')
+    matcher_labels: List[str] = Field(alias='matcherLabels')
+    model_config = ConfigDict(populate_by_name=True)
+    name: str
+    outcome_text: str = Field(alias='outcomeText')
+    overrides: List[GuideRuleLink]
+    rationale: Optional[str] = None
+    reference: Optional[str] = None
+    rule: RuleReference
+    when_text: Optional[str] = Field(default=None, alias='whenText')
   class GuideScanResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
+    category: Optional[str] = None
+    description: Optional[str] = None
+    duration: Optional[GuideDuration] = None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     guide_id: str = Field(alias='guideId')
     matched_keywords: List[str] = Field(alias='matchedKeywords')
     model_config = ConfigDict(populate_by_name=True)
-    rule: GuideRule
+    name: str
+    outcome: GuideRuleOutcome
+    overrides: Optional[List[RuleReference]] = None
+    rationale: Optional[str] = None
+    reference: Optional[str] = None
+    rule: RuleReference
     spans: List[GuideScanSpan]
   class GuideScanSpan(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    end: int
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    keyword: str
+    label: Optional[str] = None
     model_config = ConfigDict(populate_by_name=True)
-    start: int
-  class GuideScopeCoverage(_WireModel)
+    span: TextSpan
+  class GuideSelection(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    determined_coverage: Optional[CoverageReport] = Field(alias='determinedCoverage')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    guide_id: str = Field(alias='guideId')
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    rule_ids: List[str] = Field(alias='ruleIds')
+  class GuideStructuralView(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    categories: List[GuideViewCategory]
+    description: str
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    id: str
+    marking: Optional[str] = None
     model_config = ConfigDict(populate_by_name=True)
-    projected_coverage: Optional[CoverageReport] = Field(alias='projectedCoverage')
-    scope_id: str = Field(alias='scopeId')
+    name: str
+    uncategorized: List[GuideRuleView]
+    vocabulary: Optional[Dict[str, Term]] = None
   class GuideSummary(_WireModel)
     def __init__(self, /, **data: Any) -> None
     contact: Optional[str] = None
@@ -903,16 +1306,52 @@ module ezclassify_rest_client.models
     name: str
     version: str
     vocabulary: Optional[Dict[str, Term]] = None
+  class GuideTargetResult(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
+    effective_markings: List[str] = Field(alias='effectiveMarkings')
+    explanations: Optional[List[AggregateExplanation]] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    rendered: str
+    scheme: ArtifactReference
+  class GuideUnitCoverage(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    determined_coverage: Optional[CheckCoverageResult] = Field(alias='determinedCoverage')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    projected_coverage: Optional[CheckCoverageResult] = Field(alias='projectedCoverage')
+    unit_id: str = Field(alias='unitId')
   class GuideUnitEvaluation(_WireModel)
     def __init__(self, /, **data: Any) -> None
     determined: Optional[GuideCompiledResult]
     end: int
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
-    offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
     projected: Optional[GuideCompiledResult]
-    scope_id: str = Field(alias='scopeId')
     start: int
+    unit_id: str = Field(alias='unitId')
+  class GuideViewCategory(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    id: str
+    items: List[GuideRuleView]
+    label: str
+    model_config = ConfigDict(populate_by_name=True)
+  class Health(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    abi_version: Literal['v1'] = Field(alias='abiVersion')
+    engine_version: str = Field(alias='engineVersion')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    openapi_version: str = Field(alias='openapiVersion')
+    status: Literal['ok']
+  class InputSpan(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    span: TextSpan
+    text: str
   class LabelPresetView(_WireModel)
     def __init__(self, /, **data: Any) -> None
     description: Optional[str] = None
@@ -940,6 +1379,18 @@ module ezclassify_rest_client.models
     proposal_origin: Optional[Literal['analyst-authored', 'agent-drafted', 'host-imported']] = Field(default=None, alias='proposalOrigin')
     reason: str
     rule: RuleReference
+  class MarkingDocument(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    parts: Optional[List[str]] = None
+    whole: Optional[MarkingInput] = None
+  class MarkingInput(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: Optional[List[Assertion]] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    marking: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
   class MarkingValidation(_WireModel)
     def __init__(self, /, **data: Any) -> None
     applied_fixes: List[Change] = Field(alias='appliedFixes')
@@ -950,7 +1401,7 @@ module ezclassify_rest_client.models
     input_was_valid: StrictBool = Field(alias='inputWasValid')
     model_config = ConfigDict(populate_by_name=True)
     proposed_fixes: List[Fix] = Field(alias='proposedFixes')
-    recognition: Dict[str, Any]
+    recognition: RecognitionResult
     rendered: str
     valid: StrictBool
   class Notice(_WireModel)
@@ -963,33 +1414,114 @@ module ezclassify_rest_client.models
     text: str
     type: Union[Literal['warning', 'admonition'], str]
     views: Optional[Dict[str, str]] = None
-  class ProcessResult(ValidateResult)
-    condition_results: Optional[List[Optional[StrictBool]]] = Field(default=None, alias='conditionResults')
+  class PresetSuggestion(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    description: str
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    group: str
+    kind: Literal['preset']
+    label: str
+    model_config = ConfigDict(populate_by_name=True)
+    name: str
+    preset_id: str = Field(alias='presetId')
+  class ProcessResult(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    applied_fixes: List[Change] = Field(alias='appliedFixes')
+    assertions: List[Assertion]
+    assessment: RenderAssessment
+    condition_results: Optional[List[ConditionResult]] = Field(default=None, alias='conditionResults')
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
+    errors: List[ValidationError]
+    explanations: Optional[List[AggregateExplanation]] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    input_was_valid: StrictBool = Field(alias='inputWasValid')
+    model_config = ConfigDict(populate_by_name=True)
+    notices: List[Notice]
     proposed_fixes: List[Fix] = Field(alias='proposedFixes')
-    renders: Dict[str, Dict[str, Any]]
+    recognition: Optional[RecognitionWithCorrections] = None
+    rendered: str
+    renders: Dict[str, RenderResult]
     suggestions_for: Optional[Dict[str, SuggestResult]] = Field(default=None, alias='suggestionsFor')
+    valid: StrictBool
+    warnings: List[Warning]
+  class Readiness(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    status: Union[Literal['ready', 'starting'], str]
+    warnings: Optional[List[Union[Literal['audit-degraded', 'application-allowance-exceeded', 'generation-refused', 'desired-state-stale', 'content-refused'], str]]] = None
+  class RecognitionCorrection(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    original: str
+    reason: Union[Literal['case', 'alias', 'order', 'separator'], str]
+    replacement: str
+    span: TextSpan
+  class RecognitionResult(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    input_format: Optional[str] = Field(default=None, alias='inputFormat')
+    model_config = ConfigDict(populate_by_name=True)
+    role: Optional[Union[Literal['whole', 'part'], str]] = None
+    scope: Optional[str] = None
+    status: Union[Literal['complete', 'partial', 'ambiguous', 'unrecognized', 'resource-limit'], str]
+    unmatched: List[InputSpan]
+  class RecognitionWithCorrections(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    corrections: List[RecognitionCorrection]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    input_format: Optional[str] = Field(default=None, alias='inputFormat')
+    model_config = ConfigDict(populate_by_name=True)
+    role: Optional[Union[Literal['whole', 'part'], str]] = None
+    scope: Optional[str] = None
+    status: Union[Literal['complete', 'partial', 'ambiguous', 'unrecognized', 'resource-limit'], str]
+    unmatched: List[InputSpan]
   class ReferenceSurfaceLabel(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     plural: str
     singular: str
-  class RenderResponse(_WireModel)
+  class RenderAssessment(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    assessment: Dict[str, Any]
+    collapsed: List[List[AssertionReference]]
+    conflicts: List[RenderFieldConflict]
+    emitted: List[AssertionReference]
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    omitted: List[AssertionReference]
+    unrepresentable: List[UnrepresentableValue]
+  class RenderFieldConflict(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assertions: List[AssertionReference]
+    field: str
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+  class RenderResult(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    assessment: RenderAssessment
     display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
-    result: str
+    rendered: str
   class RenderedSurface(_WireModel)
     def __init__(self, /, **data: Any) -> None
+    display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
     errors: List[ValidationError]
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     label: str
     model_config = ConfigDict(populate_by_name=True)
     rendered: str
-    scope_id: str = Field(alias='scopeId')
+    scope: str
     valid: StrictBool
+  class RoleFormats(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    part: List[str]
+    whole: List[str]
   class RuleReference(_WireModel)
     def __init__(self, /, **data: Any) -> None
     artifact: ArtifactReference
@@ -997,6 +1529,12 @@ module ezclassify_rest_client.models
     model_config = ConfigDict(populate_by_name=True)
     rule_digest: str = Field(alias='ruleDigest')
     rule_id: str = Field(alias='ruleId')
+  class ScanDocumentMarkings(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True, extra="forbid")
+    parts: Optional[List[str]] = None
+    whole: Optional[MarkingInput] = None
   class ScanLimits(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
@@ -1004,50 +1542,53 @@ module ezclassify_rest_client.models
     model_config = ConfigDict(populate_by_name=True)
     regions_found: int = Field(alias='regionsFound')
     status: Union[Literal['complete', 'resource-limit'], str]
-  class ScanMatch(_WireModel)
-    def __init__(self, /, **data: Any) -> None
-    end: int
-    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    inner: Optional[str] = None
-    marking: str
-    model_config = ConfigDict(populate_by_name=True)
-    proposed_fixes: Optional[List[Fix]] = Field(default=None, alias='proposedFixes')
-    result: ValidateResult
-    role: Union[Literal['whole', 'part'], str]
-    start: int
-    type: str
-    wrapped: StrictBool
-  class ScanResponseBody(_WireModel)
+  class ScanOutcome(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     limits: ScanLimits
     model_config = ConfigDict(populate_by_name=True)
-    results: List[ScanMatch]
-    unmarked: List[ScanUnmarkedSpan]
+    results: List[ScanResult]
+    unmarked: List[TextSpan]
     unread: List[UnreadMark]
-  class ScanUnmarkedSpan(_WireModel)
+  class ScanResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    end: int
+    default_output_format: str = Field(alias='defaultOutputFormat')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    inner: Optional[str] = None
+    marking: str
     model_config = ConfigDict(populate_by_name=True)
-    start: int
+    proposed_fixes: List[Fix] = Field(alias='proposedFixes')
+    role: Union[Literal['whole', 'part'], str]
+    span: TextSpan
+    validation: ValidateResult
+    wrapped: StrictBool
   class SchemeScope(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     id: str
     label: str
     model_config = ConfigDict(populate_by_name=True)
+  class SchemeStructuralView(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    categories: List[SchemeViewCategory]
+    description: str
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    id: str
+    marking: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True)
+    name: str
+    uncategorized: List[ConceptView]
+    vocabulary: Optional[Dict[str, Term]] = None
   class SchemeSummary(_WireModel)
     def __init__(self, /, **data: Any) -> None
     color_from: Optional[str] = Field(default=None, alias='colorFrom')
-    context_formats: Optional[Dict[str, List[str]]] = Field(default=None, alias='contextFormats')
-    default_part_render_format: Optional[str] = Field(default=None, alias='defaultPartRenderFormat')
-    default_render_format: Optional[str] = Field(default=None, alias='defaultRenderFormat')
+    default_output_format: Optional[str] = Field(default=None, alias='defaultOutputFormat')
+    default_part_output_format: Optional[str] = Field(default=None, alias='defaultPartOutputFormat')
     default_scope: Optional[str] = Field(default=None, alias='defaultScope')
-    default_whole_render_format: Optional[str] = Field(default=None, alias='defaultWholeRenderFormat')
+    default_whole_output_format: Optional[str] = Field(default=None, alias='defaultWholeOutputFormat')
     definition: Optional[str] = None
     description: Optional[str] = None
-    embedded_marking: Optional[List[Dict[str, Any]]] = Field(default=None, alias='embeddedMarking')
+    embedded_marking: Optional[List[EmbeddedMarkingStyle]] = Field(default=None, alias='embeddedMarking')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     guidance: Optional[str] = None
     has_parts: StrictBool = Field(alias='hasParts')
@@ -1058,25 +1599,15 @@ module ezclassify_rest_client.models
     name: str
     reference_surface_label: ReferenceSurfaceLabel = Field(alias='referenceSurfaceLabel')
     role_aware: Optional[StrictBool] = Field(default=None, alias='roleAware')
+    role_formats: Optional[RoleFormats] = Field(default=None, alias='roleFormats')
     scope_label: Optional[str] = Field(default=None, alias='scopeLabel')
     version: str
     vocabulary: Optional[Dict[str, Term]] = None
-  class StructuralView(_WireModel)
-    def __init__(self, /, **data: Any) -> None
-    categories: List[StructuralViewCategory]
-    description: str
-    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    id: str
-    marking: Optional[str] = None
-    model_config = ConfigDict(populate_by_name=True)
-    name: str
-    uncategorized: List[Dict[str, Any]]
-    vocabulary: Optional[Dict[str, Term]] = None
-  class StructuralViewCategory(_WireModel)
+  class SchemeViewCategory(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     id: str
-    items: List[Dict[str, Any]]
+    items: List[ConceptView]
     label: str
     model_config = ConfigDict(populate_by_name=True)
   class SuggestResult(_WireModel)
@@ -1084,31 +1615,48 @@ module ezclassify_rest_client.models
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     suggestions: List[Suggestion]
-    warnings: List[EngineWarning]
-  class Suggestion(_WireModel)
+    warnings: List[Warning]
+  Suggestion = Annotated[Union[ConceptSuggestion, PresetSuggestion], Field(discriminator='kind')]
+  class SuggestionRequirement(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    category_id: str = Field(alias='categoryId')
     concept_id: str = Field(alias='conceptId')
-    depth: Optional[int] = None
-    description: str
+    display: str
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    gated: Optional[StrictBool] = None
-    group: str
-    label: str
     model_config = ConfigDict(populate_by_name=True)
-    name: str
-    order: int
-    requires: Optional[List[str]] = None
-    requires_display: Optional[List[str]] = Field(default=None, alias='requiresDisplay')
-    selected: StrictBool
-    source: Optional[Union[Literal['parse', 'preset', 'alias'], str]] = None
-    views: Dict[str, str]
   class Term(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
     plural: Optional[str] = None
     singular: Optional[str] = None
+  class TextInput(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    encoding: Optional[ValueEncoding] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    label: Optional[str] = None
+    model_config = ConfigDict(populate_by_name=True)
+    placeholder: Optional[str] = None
+    required: Optional[StrictBool] = None
+  class TextSpan(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    end: int
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    start: int
+  class TextValueEncoding(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    max_length: Optional[int] = Field(default=None, alias='maxLength')
+    model_config = ConfigDict(populate_by_name=True)
+    type: Literal['text']
+  class TierComposition(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    attached_by: str = Field(alias='attachedBy')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    head_view: Optional[str] = Field(default=None, alias='headView')
+    model_config = ConfigDict(populate_by_name=True)
+    tier: str
+    view: Optional[str] = None
   class TraceEntry(_WireModel)
     def __init__(self, /, **data: Any) -> None
     action: str
@@ -1140,34 +1688,43 @@ module ezclassify_rest_client.models
     rule_id: str = Field(alias='ruleId')
   class TraceValidationIssue(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    constraint_id: str = Field(alias='constraintId')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    kind: str
     message: str
     model_config = ConfigDict(populate_by_name=True)
-  class UnmarkedSpan(_WireModel)
-    def __init__(self, /, **data: Any) -> None
-    end: int
-    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
-    model_config = ConfigDict(populate_by_name=True)
-    offset_encoding: Literal['utf-8-bytes'] = Field(alias='offsetEncoding')
-    scope_id: str = Field(alias='scopeId')
-    start: int
-    text: Optional[str] = None
+    rule_id: Optional[str] = Field(default=None, alias='ruleId')
   class UnreadMark(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    end: int
+    errors: Optional[List[ValidationError]] = None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     inner: str
     leading: StrictBool
     model_config = ConfigDict(populate_by_name=True)
-    proposed_fixes: Optional[List[Fix]] = Field(default=None, alias='proposedFixes')
-    start: int
+    proposed_fixes: List[Fix] = Field(alias='proposedFixes')
+    span: TextSpan
     text: str
+  class UnrepresentableFact(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    category_id: str = Field(alias='categoryId')
+    concept_id: str = Field(alias='conceptId')
+    detail: Optional[str] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    reason: Literal['unframable', 'reserved-literal', 'ambiguous-identity', 'no-field', 'no-view', 'value-lossy']
+    value: Optional[str] = None
+  class UnrepresentableOutput(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    detail: Optional[str] = None
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    model_config = ConfigDict(populate_by_name=True)
+    output: str
+    reason: Literal['unresolved-context', 'ambiguous-representation']
+  UnrepresentableValue = Annotated[Union[UnrepresentableFact, UnrepresentableOutput], Field(discriminator='reason')]
   class ValidateResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     applied_fixes: List[Change] = Field(alias='appliedFixes')
     assertions: List[Assertion]
-    assessment: Dict[str, Any]
+    assessment: RenderAssessment
     display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
     errors: List[ValidationError]
     explanations: Optional[List[AggregateExplanation]] = None
@@ -1175,20 +1732,39 @@ module ezclassify_rest_client.models
     input_was_valid: StrictBool = Field(alias='inputWasValid')
     model_config = ConfigDict(populate_by_name=True)
     notices: List[Notice]
-    recognition: Optional[Dict[str, Any]] = None
+    recognition: Optional[RecognitionResult] = None
     rendered: str
     valid: StrictBool
-    warnings: List[EngineWarning]
+    warnings: List[Warning]
   class ValidationError(_WireModel)
     def __init__(self, /, **data: Any) -> None
-    affected_concepts: Optional[List[str]] = Field(default=None, alias='affectedConcepts')
+    affected_concepts: Optional[List[AssertionReference]] = Field(default=None, alias='affectedConcepts')
+    assertion_index: Optional[int] = Field(default=None, alias='assertionIndex')
     category_id: Optional[str] = Field(default=None, alias='categoryId')
-    constraint_id: str = Field(alias='constraintId')
-    did_you_mean: Optional[List[str]] = Field(default=None, alias='didYouMean')
+    did_you_mean: Optional[List[AssertionReference]] = Field(default=None, alias='didYouMean')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    id: str
+    kind: str
     message: str
     model_config = ConfigDict(populate_by_name=True)
+    part_index: Optional[int] = Field(default=None, alias='partIndex')
+    rule_id: Optional[str] = Field(default=None, alias='ruleId')
+  ValueEncoding = Annotated[Union[TextValueEncoding, CalendarDateValueEncoding, CompositeValueEncoding], Field(discriminator='type')]
+  class Warning(_WireModel)
+    def __init__(self, /, **data: Any) -> None
+    category_id: Optional[str] = Field(default=None, alias='categoryId')
+    code: Optional[str] = None
+    concept_id: Optional[str] = Field(default=None, alias='conceptId')
+    concept_name: Optional[str] = Field(default=None, alias='conceptName')
+    @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    kind: Union[Literal['deprecation', 'rule', 'notice'], str]
+    message: str
+    model_config = ConfigDict(populate_by_name=True)
+    replacement: Optional[str] = None
+    replacement_name: Optional[str] = Field(default=None, alias='replacementName')
+    rule_id: Optional[str] = Field(default=None, alias='ruleId')
 
 module ezclassify_rest_client.offsets
   def utf8_byte_offset(text: str, index: int) -> int
   def utf8_index(text: str, byte_offset: int) -> int
+  def utf8_slice(text: str, start: int, end: int) -> str

@@ -19,7 +19,7 @@ No LLM API key is required; the orchestration is deterministic.
 Connects to a running EzClassify runtime that serves the Context. The free
 developer runtime serves ``cedar-valley`` with no credentials::
 
-    docker run --rm -p 3000:8080 ghcr.io/ezclassify/developer-runtime
+    docker run --rm -p 3000:8080 ghcr.io/ezclassify/dev
 
 ``--server`` defaults to ``http://localhost:3000``, where that container listens.
 

@@ -59,7 +59,7 @@ def test_facts_suggest_has_no_text_and_preserves_all_remaining_options(
         result = ctx.scheme.suggest(
             assertions=facts,
             output_format="",
-            surface="portion",
+            scope="portion",
             filter="",
             include_gated=False,
         )
@@ -71,7 +71,7 @@ def test_facts_suggest_has_no_text_and_preserves_all_remaining_options(
             for fact in facts
         ],
         "outputFormat": "",
-        "surface": "portion",
+        "scope": "portion",
         "filter": "",
         "includeGated": False,
     }
@@ -85,7 +85,7 @@ def test_empty_text_suggest_remains_text_with_a_text_format() -> None:
     with _ctx() as ctx:
         ctx.scheme.suggest("", input_format="portion", include_gated=True)
     assert json.loads(route.calls.last.request.content) == {
-        "input": "",
+        "marking": "",
         "inputFormat": "portion",
         "includeGated": True,
     }
@@ -97,7 +97,7 @@ def test_suggest_requires_exactly_one_input_before_transport(both: bool) -> None
     route = respx.post(_ctx_url("scheme/suggest")).respond(200, json=_suggest_result())
     with (
         _ctx() as ctx,
-        pytest.raises(ValueError, match="exactly one of partial or assertions"),
+        pytest.raises(ValueError, match="exactly one of marking or assertions"),
     ):
         if both:
             ctx.scheme.suggest("", assertions=[])
@@ -157,16 +157,16 @@ def test_source_is_open_and_forwarded_without_sdk_derivation(source: str) -> Non
 @respx.mock
 def test_unknown_output_format_is_an_explicit_error_with_original_request() -> None:
     payload = {
-        "error": "Invalid input",
+        "message": "Invalid input",
         "code": "INVALID_INPUT",
-        "detail": "outputFormat: not-declared",
+        "detail": {"field": "/outputFormat"},
     }
     route = respx.post(_ctx_url("scheme/suggest")).respond(400, json=payload)
     with _ctx() as ctx, pytest.raises(EzClassifyClientError) as caught:
         ctx.scheme.suggest(assertions=[], output_format="not-declared")
     assert caught.value.status_code == 400
     assert caught.value.code == "INVALID_INPUT"
-    assert caught.value.detail == "outputFormat: not-declared"
+    assert caught.value.detail.field == "/outputFormat"
     assert caught.value.payload == payload
     assert json.loads(route.calls.last.request.content) == {
         "assertions": [],
@@ -177,16 +177,16 @@ def test_unknown_output_format_is_an_explicit_error_with_original_request() -> N
 @respx.mock
 def test_raw_closed_body_driver_uses_existing_credentialed_private_transport() -> None:
     payload = {
-        "error": "Invalid input",
+        "message": "Invalid input",
         "code": "INVALID_INPUT",
-        "detail": "request: unexpected property unknownField",
+        "detail": {"reason": "undeclared-field", "field": "/unknownField"},
     }
     route = respx.post(_ctx_url("scheme/suggest")).respond(400, json=payload)
     with _ctx() as ctx, pytest.raises(EzClassifyClientError) as caught:
-        ctx._send("POST", "scheme/suggest", body={"input": "", "unknownField": False})
+        ctx._send("POST", "scheme/suggest", body={"marking": "", "unknownField": False})
     assert caught.value.status_code == 400 and caught.value.payload == payload
     request = route.calls.last.request
-    assert json.loads(request.content) == {"input": "", "unknownField": False}
+    assert json.loads(request.content) == {"marking": "", "unknownField": False}
     assert request.headers["authorization"] == "Bearer fixture-access"
     assert request.headers["x-ezclassify-context-token"] == "fixture-context"
 
@@ -197,7 +197,12 @@ def test_resource_not_found_preserves_the_cached_answer() -> None:
         200, json=_envelope(_validate_result())
     )
     resource = respx.get(_ctx_url("scheme/describe-concept")).respond(
-        404, json={"error": "No such concept", "detail": "conceptId: absent"}
+        404,
+        json={
+            "message": "No such concept",
+            "code": "NOT_FOUND",
+            "detail": {"resource": {"kind": "concept", "id": "absent"}},
+        },
     )
     with _ctx() as ctx:
         assert ctx.scheme.validate("H").result.valid is True
@@ -206,5 +211,5 @@ def test_resource_not_found_preserves_the_cached_answer() -> None:
         assert ctx.scheme.validate("H").result.valid is True
     assert resource.call_count == 1 and process.call_count == 1
     assert (
-        caught.value.status_code == 404 and caught.value.detail == "conceptId: absent"
+        caught.value.status_code == 404 and caught.value.detail.resource.id == "absent"
     )

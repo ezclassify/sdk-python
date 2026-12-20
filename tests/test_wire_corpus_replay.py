@@ -119,15 +119,10 @@ def run_case(case: WireCase, replay: Replay, base: str) -> None:
             assert caught.value.payload == case.response_body
             assert isinstance(case.response_body, dict)
             assert caught.value.code == case.response_body.get("code")
-            assert caught.value.detail == case.response_body.get("detail")
+            assert wire_value(caught.value.detail) == case.response_body.get("detail")
         else:
             value = invoke()
-            if (
-                case.path in ("/v1/health",)
-                or case.id == "denial.authenticated-health-still-open"
-            ):
-                assert value is None
-            elif case.id in ("ctx-list.ok", "ctx-versions.ok"):
+            if case.id in ("ctx-list.ok", "ctx-versions.ok"):
                 assert isinstance(case.response_body, dict)
                 key = "contexts" if case.id == "ctx-list.ok" else "versions"
                 assert value == case.response_body[key]

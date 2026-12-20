@@ -181,7 +181,7 @@ def _build_plan_body(
         selected = args[0] if args and isinstance(args[0], list) else []
         if method == "evaluateMany":
             return f"{ctx_base}/guide/evaluate", {"selections": selected}, None
-        body = {"guideId": guide_id, "selectedRuleIds": selected}
+        body = {"selections": [{"guideId": guide_id, "ruleIds": selected}]}
         return f"{ctx_base}/guide/evaluate", body, None
 
     # Validate the referenced fixture even though the Context route owns its
@@ -195,16 +195,10 @@ def _build_plan_body(
         return "", {}, ("drop", f"unreadable scheme fixture {fixture!r}: {exc!r}")
 
     if method == "process":
-        # process() accepts either a marking string or an already-parsed
-        # assertion array as its first argument. The assertion-array form is
-        # how scope-only and capture-value markings enter the pipeline
-        # losslessly; no rendered string can carry them. The process request
-        # always carries the typed text, so an array goes out as the facts
-        # already chosen beside an empty `input`, as the client sends it.
         if args and isinstance(args[0], list):
-            body: dict = {"input": "", "assertions": args[0]}
+            body: dict = {"assertions": args[0]}
         else:
-            body = {"input": str_arg(0)}
+            body = {"marking": str_arg(0)}
         body = plan_options(body)
         return f"{ctx_base}/scheme/process", body, None
 
@@ -213,7 +207,7 @@ def _build_plan_body(
         if args and isinstance(args[0], list):
             validate_body: dict = {"assertions": args[0]}
         else:
-            validate_body = {"input": str_arg(0)}
+            validate_body = {"marking": str_arg(0)}
         validate_body = plan_options(validate_body)
         return f"{ctx_base}/scheme/validate", validate_body, None
 
@@ -221,13 +215,13 @@ def _build_plan_body(
         if args and isinstance(args[0], list):
             suggest_body: dict = {"assertions": args[0]}
         else:
-            suggest_body = {"input": str_arg(0)}
+            suggest_body = {"marking": str_arg(0)}
         return f"{ctx_base}/scheme/suggest", plan_options(suggest_body), None
 
     if method == "render":
         render_body: dict = {"assertions": args[0] if args else []}
         if len(args) > 1 and isinstance(args[1], str) and args[1]:
-            render_body["format"] = args[1]
+            render_body["outputFormat"] = args[1]
         return f"{ctx_base}/scheme/render", render_body, None
 
     if method == "scan":
@@ -235,15 +229,11 @@ def _build_plan_body(
 
     if method == "aggregate":
         inputs = args[0] if args and isinstance(args[0], list) else []
-        agg_body: dict = {"inputs": inputs}
+        agg_body: dict = {"markings": inputs}
         agg_body = plan_options(agg_body)
         return f"{ctx_base}/scheme/aggregate", agg_body, None
 
     if method == "aggregateAssertions":
-        # The assertion-set aggregate path: arg0 is a list of assertion sets
-        # (one inner array per marking), carried on the wire as `assertionSets`,
-        # mutually exclusive with `inputs`. It transports scope-only
-        # assertions and capture values that the string `inputs` path drops.
         sets = args[0] if args and isinstance(args[0], list) else []
         aa_body: dict = {"assertionSets": sets}
         aa_body = plan_options(aa_body)
@@ -516,55 +506,58 @@ def test_suggest_fact_input_has_no_synthesized_text(facts: list) -> None:
 
 
 @pytest.mark.parametrize("method", ["process", "validate", "aggregate"])
-def test_plan_context_and_read_output_options_reach_request(method: str) -> None:
+def test_role_document_and_format_options_reach_request(method: str) -> None:
     value = ["LOW"] if method == "aggregate" else "LOW"
-    context = {"role": "part", "partOf": {"rendered": "LOW", "assertions": []}}
     options = {
-        "context": context,
+        "role": "part",
+        "document": {"whole": {"marking": "LOW", "assertions": []}},
         "inputFormat": "short",
         "outputFormat": "default",
-        "surface": "marking",
+        "scope": "marking",
     }
     _, body, verdict = _build_plan_body(method, [value, options], "ref-scheme-1", "")
     assert verdict is None
-    input_key = "inputs" if method == "aggregate" else "input"
+    input_key = "markings" if method == "aggregate" else "marking"
     assert body == {input_key: value, **options}
 
 
 def test_process_plan_parts_and_chosen_facts_reach_request() -> None:
-    options = {"parts": ["H"], "assertions": [], "outputs": [], "suggestFor": []}
+    options = {
+        "document": {"parts": ["H"]},
+        "assertions": [],
+        "outputs": [],
+        "suggestFor": [],
+    }
     _, body, verdict = _build_plan_body("process", ["LOW", options], "ref-scheme-1", "")
     assert verdict is None
-    assert body == {"input": "LOW", **options}
+    assert body == {"marking": "LOW", **options}
 
 
-def test_validate_fact_input_keeps_context_without_input_format() -> None:
-    context = {"role": "part", "partOf": {"rendered": "LOW"}}
-    _, body, verdict = _build_plan_body(
-        "validate", [[], {"context": context}], "ref-scheme-1", ""
-    )
+def test_validate_facts_carries_the_containing_whole() -> None:
+    options = {"role": "part", "document": {"whole": {"marking": "LOW"}}}
+    _, body, verdict = _build_plan_body("validate", [[], options], "ref-scheme-1", "")
     assert verdict is None
-    assert body == {"assertions": [], "context": context}
+    assert body == {"assertions": [], **options}
 
 
 def test_suggest_options_retain_explicit_empty_filter_and_false_include_gated() -> None:
     options = {
         "inputFormat": "short",
         "outputFormat": "default",
-        "surface": "marking",
+        "scope": "marking",
         "filter": "",
         "includeGated": False,
     }
     _, body, verdict = _build_plan_body("suggest", ["LOW", options], "ref-scheme-1", "")
     assert verdict is None
-    assert body == {"input": "LOW", **options}
+    assert body == {"marking": "LOW", **options}
 
 
 def test_plan_options_cannot_overwrite_input_operand() -> None:
-    with pytest.raises(ValueError, match="Conflicting plan option: input"):
+    with pytest.raises(ValueError, match="Conflicting plan option: marking"):
         _build_plan_body(
             "process",
-            ["LOW", {"input": "other"}],
+            ["LOW", {"marking": "other"}],
             "ref-scheme-1",
             "",
         )

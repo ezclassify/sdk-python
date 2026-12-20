@@ -61,8 +61,8 @@ def test_a_member_missing_inside_an_open_dictionary_is_refused() -> None:
         "loc": ("assessment", "omitted"),
         "type": "missing",
     }
-    # Structural validation alone accepts it, which is why from_dict checks.
-    assert ProcessResult.model_validate(body).assessment == body["assessment"]
+    with pytest.raises(ValidationError):
+        ProcessResult.model_validate(body)
 
 
 def test_a_member_missing_inside_a_map_value_is_refused() -> None:
@@ -117,9 +117,7 @@ def test_a_union_member_is_checked_against_the_alternative_it_names() -> None:
     )
 
 
-def test_a_union_variant_the_contract_does_not_name_is_left_to_the_model() -> None:
-    # A newer server may add a variant; it carries none of the members, or
-    # none of the fixed values, of any alternative this contract names.
+def test_a_translation_requires_a_known_discriminator() -> None:
     envelope = {
         "resolution": {
             "contextId": "c",
@@ -130,5 +128,7 @@ def test_a_union_variant_the_contract_does_not_name_is_left_to_the_model() -> No
         "operationLimitations": [],
         "result": {"status": "deferred", "retryIn": 5},
     }
-    decoded = ContextCrosswalkTranslationResult.from_dict(envelope)
-    assert decoded.result["status"] == "deferred"
+    assert _refusal(ContextCrosswalkTranslationResult, envelope) == {
+        "loc": ("result",),
+        "type": "union_tag_invalid",
+    }

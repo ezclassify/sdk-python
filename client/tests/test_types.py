@@ -17,15 +17,16 @@ from ezclassify_rest_client import (
     GuideScanSpan,
     GuideRule,
     ProcessResult,
-    ScanMatch,
-    Suggestion,
+    ScanResult,
+    ConceptSuggestion,
     TraceEntry,
     TraceInference,
     TraceRepair,
     TraceValidationIssue,
+    UnreadMark,
     ValidateResult,
     ValidationError,
-    EngineWarning,
+    Warning,
 )
 
 _ASSESSMENT = {
@@ -66,7 +67,7 @@ def _process_wire(**members: object) -> dict:
 
 def _aggregate_wire(**members: object) -> dict:
     """A rollup: a reading without the per-text verdict and assessment."""
-    wire = {"valid": True, "rendered": "M", "proposedFixes": [], **_NO_FINDINGS}
+    wire = {"valid": True, "rendered": "M", **_NO_FINDINGS}
     wire.update(members)
     return wire
 
@@ -76,7 +77,7 @@ class TestPublicSurface:
         # These names have no dedicated behavior tests below; assert they stay
         # importable from the package root so the public surface cannot shrink
         # silently.
-        for model in (EngineWarning,):
+        for model in (Warning,):
             assert isinstance(model, type)
 
 
@@ -120,13 +121,15 @@ class TestAssertion:
 class TestValidationError:
     def test_from_dict(self):
         e = ValidationError.from_dict(
-            {"constraintId": "C1", "message": "Missing required"}
+            {"id": "e1", "kind": "rule", "ruleId": "C1", "message": "Missing required"}
         )
-        assert e.constraint_id == "C1"
+        assert e.rule_id == "C1"
         assert e.message == "Missing required"
 
     def test_optional_fields_default_none(self):
-        e = ValidationError.from_dict({"constraintId": "C1", "message": "err"})
+        e = ValidationError.from_dict(
+            {"id": "e1", "kind": "rule", "ruleId": "C1", "message": "err"}
+        )
         assert e.category_id is None
 
 
@@ -146,7 +149,7 @@ class TestValidateResult:
                     "status": "complete",
                     "inputFormat": "marking/long",
                     "role": "whole",
-                    "surface": "marking",
+                    "scope": "marking",
                     "unmatched": [],
                 },
                 "notices": [],
@@ -155,8 +158,8 @@ class TestValidateResult:
         assert r.valid is True
         assert r.input_was_valid is False
         assert r.recognition is not None
-        assert r.recognition["inputFormat"] == "marking/long"
-        assert r.recognition["role"] == "whole"
+        assert r.recognition.input_format == "marking/long"
+        assert r.recognition.role == "whole"
 
     def test_carries_no_authoring_answers(self):
         fields = set(ValidateResult.model_fields)
@@ -240,7 +243,11 @@ class TestExplanationTrace:
                     }
                 ],
                 "validationErrors": [
-                    {"constraintId": "needs-staff", "message": "HIGH needs STAFF."}
+                    {
+                        "kind": "rule",
+                        "ruleId": "needs-staff",
+                        "message": "HIGH needs STAFF.",
+                    }
                 ],
                 "inferences": [
                     {
@@ -274,7 +281,7 @@ class TestExplanationTrace:
         assert (repair.before, repair.after) == ("high", "HIGH")
         issue = trace.validation_errors[0]
         assert isinstance(issue, TraceValidationIssue)
-        assert issue.constraint_id == "needs-staff"
+        assert issue.rule_id == "needs-staff"
         inference = trace.inferences[0]
         assert isinstance(inference, TraceInference)
         assert inference.explanation == "HIGH requires STAFF."
@@ -290,7 +297,7 @@ class TestExplanationTrace:
                 {"ruleId": "r", "description": "d", "before": "a"},
                 "after",
             ),
-            ("validationErrors", {"constraintId": "c"}, "message"),
+            ("validationErrors", {"kind": "rule", "ruleId": "c"}, "message"),
             ("inferences", {"ruleId": "r", "conceptId": "c"}, "explanation"),
         ],
     )
@@ -359,6 +366,7 @@ class TestProcessResult:
                                 "description": "Staff only",
                                 "name": "Staff",
                                 "views": {"default": "STAFF"},
+                                "kind": "concept",
                                 "group": "",
                                 "selected": False,
                                 "order": 0,
@@ -369,7 +377,7 @@ class TestProcessResult:
                 },
             )
         )
-        assert r.renders["marking/short"]["rendered"] == "H//STF"
+        assert r.renders["marking/short"].rendered == "H//STF"
         assert r.suggestions_for is not None
         assert r.suggestions_for["audience"].suggestions[0].label == "STAFF"
 
@@ -378,48 +386,17 @@ class TestProcessResult:
         assert r.suggestions_for is None
         assert r.renders == {}
 
-    def test_is_a_validate_result_with_the_authoring_answers_added(self):
-        # The contract defines a process result as the validate result plus
-        # the authoring answers, so one goes wherever a validate result does,
-        # and every field they share is declared once, on the base.
-        assert issubclass(ProcessResult, ValidateResult)
-        for name, field in ValidateResult.model_fields.items():
-            shared = ProcessResult.model_fields[name]
-            assert (shared.annotation, shared.alias, shared.is_required()) == (
-                field.annotation,
-                field.alias,
-                field.is_required(),
-            ), name
-        assert set(ProcessResult.model_fields) - set(ValidateResult.model_fields) == {
-            "proposed_fixes",
-            "renders",
-            "condition_results",
-            "suggestions_for",
-        }
-
-    def test_a_process_result_stands_in_a_validate_result_position(self):
-        process = ProcessResult.from_dict(_process_wire(rendered="H"))
-        match = ScanMatch(
-            start=0,
-            end=1,
-            marking="H",
-            role="part",
-            type="standalone",
-            wrapped=False,
-            result=process,
-        )
-        assert match.result is process
-
 
 class TestSuggestion:
     def test_from_dict(self):
-        s = Suggestion.from_dict(
+        s = ConceptSuggestion.from_dict(
             {
                 "conceptId": "LEVEL_HIGH",
                 "categoryId": "level",
                 "label": "H",
                 "description": "Level High",
                 "name": "Level High",
+                "kind": "concept",
                 "group": "Level",
                 "selected": False,
                 "order": 3,
@@ -432,24 +409,17 @@ class TestSuggestion:
 
 
 class TestAggregateResult:
-    @pytest.mark.parametrize("shared", [[], ["A"]])
-    def test_intersection_before_fallback_is_typed(self, shared):
+    def test_explanation_identifies_the_result_in_one_category(self):
         decision = {
-            "operation": "intersect",
-            "category": "audience",
-            "reason": "The shared list requires a fallback.",
-            "intersection": shared,
-            "fallbackApplied": "LIMITED",
-            "pipelineId": "sharing",
-            "step": 2,
+            "categoryId": "audience",
+            "reason": "The contributors share one audience.",
+            "concepts": ["STAFF"],
         }
         result = AggregateResult.from_dict(_aggregate_wire(explanations=[decision]))
         explanation = result.explanations[0]
         assert isinstance(explanation, AggregateExplanation)
-        assert explanation.intersection == shared
-        assert explanation.fallback_applied == "LIMITED"
-        assert explanation.pipeline_id == "sharing"
-        assert explanation.step == 2
+        assert explanation.category_id == "audience"
+        assert explanation.concepts == ["STAFF"]
         assert explanation.reason == decision["reason"]
 
     def test_from_dict(self):
@@ -462,7 +432,8 @@ class TestAggregateResult:
         # turn a rollup that carries errors into one that stands.
         with pytest.raises(PydanticValidationError) as failure:
             payload = _aggregate_wire(
-                rendered="H", errors=[{"constraintId": "C1", "message": "err"}]
+                rendered="H",
+                errors=[{"id": "e1", "kind": "rule", "ruleId": "C1", "message": "err"}],
             )
             del payload["valid"]
             AggregateResult.from_dict(payload)
@@ -482,10 +453,16 @@ class TestAggregateResult:
                     "result": {
                         "rendered": "H",
                         "assertions": [],
-                        "errors": [{"constraintId": "C1", "message": "err"}],
+                        "errors": [
+                            {
+                                "id": "e1",
+                                "kind": "rule",
+                                "ruleId": "C1",
+                                "message": "err",
+                            }
+                        ],
                         "warnings": [],
                         "appliedFixes": [],
-                        "proposedFixes": [],
                         "notices": [],
                     },
                 }
@@ -521,61 +498,51 @@ class TestDiffResult:
         assert len(r.removed) == 1
 
 
-class TestScanMatch:
+class TestScanResult:
     def test_from_dict(self):
-        m = ScanMatch.from_dict(
+        match = ScanResult.from_dict(
             {
                 "marking": "HIGH",
-                "start": 0,
-                "end": 4,
-                "result": _validate_wire(rendered="HIGH"),
-                "type": "standalone",
+                "span": {"start": 0, "end": 4},
+                "validation": _validate_wire(rendered="HIGH"),
+                "defaultOutputFormat": "marking/long",
+                "proposedFixes": [],
                 "wrapped": False,
                 "role": "whole",
-            },
+            }
         )
-        assert m.marking == "HIGH"
-        assert type(m.result) is ValidateResult
-        assert m.result.valid is True
-        assert m.role == "whole"
+        assert match.marking == "HIGH"
+        assert isinstance(match.validation, ValidateResult)
+        assert match.validation.valid is True
+        assert match.role == "whole"
+
+
+def _rule(kind: str, artifact: str) -> dict:
+    return {
+        "artifact": {"kind": kind, "id": artifact, "version": "1.0.0"},
+        "ruleId": "r1",
+        "ruleDigest": "sha256:r1",
+    }
 
 
 class TestAccessModels:
-    def test_access_rule_result(self):
-        r = AccessRuleResult.from_dict(
+    def test_denial_names_the_rule_and_explains_the_decision(self):
+        result = AccessRuleResult.from_dict(
             {
-                "granted": True,
-                "name": "Rule 1",
-                "ruleIndex": 0,
-                "skipped": False,
-                "activation": {"matched": True, "assertions": [], "contextPaths": []},
-                "comparisons": [],
-                "rule": {
-                    "artifact": {"kind": "access", "id": "a1", "version": "1.0.0"},
-                    "ruleId": "r1",
-                    "ruleDigest": "sha256:r1",
-                },
+                "outcome": "denied",
+                "reason": "Access requires a staff account.",
+                "name": "Staff only",
+                "rule": _rule("access", "staff"),
             }
         )
-        assert r.granted is True
-        assert r.rule.rule_id == "r1"
+        assert result.outcome == "denied"
+        assert result.reason == "Access requires a staff account."
+        assert result.rule.rule_id == "r1"
 
     def test_access_rule_result_rejects_missing_qualified_rule(self):
-        with pytest.raises(PydanticValidationError):
-            AccessRuleResult.from_dict(
-                {
-                    "granted": True,
-                    "name": "Rule 1",
-                    "ruleIndex": 0,
-                    "skipped": False,
-                    "activation": {
-                        "matched": True,
-                        "assertions": [],
-                        "contextPaths": [],
-                    },
-                    "comparisons": [],
-                }
-            )
+        with pytest.raises(PydanticValidationError) as failure:
+            AccessRuleResult.from_dict({"outcome": "granted", "name": "Staff only"})
+        assert failure.value.errors()[0]["loc"] == ("rule",)
 
     def test_access_decision(self):
         d = AccessDecision.from_dict({"granted": True, "rules": [], "warnings": []})
@@ -583,69 +550,79 @@ class TestAccessModels:
         assert d.rules == []
 
 
+_GUIDE_RULE = {
+    "rule": _rule("guide", "pii-guide"),
+    "name": "Name",
+    "outcome": {"rendered": "HIGH"},
+}
+
+
 class TestGuideModels:
     def test_guide_rule_from_dict(self):
-        r = GuideRule.from_dict(
-            {
-                "id": "r1",
-                "name": "Rule 1",
-                "outcome": {"rendered": "HIGH"},
-            }
-        )
-        assert r.id == "r1"
-        assert r.outcome == {"rendered": "HIGH"}
+        rule = GuideRule.from_dict(_GUIDE_RULE)
+        assert rule.rule.rule_id == "r1"
+        assert rule.outcome.rendered == "HIGH"
 
-    def test_guide_rule_rejects_missing_required_shape(self):
-        with pytest.raises(PydanticValidationError):
-            GuideRule.from_dict({"id": "r1", "name": "Rule 1"})
-
-    def test_guide_scan_span(self):
-        s = GuideScanSpan.from_dict({"keyword": "name", "start": 5, "end": 9})
-        assert s.keyword == "name"
+    def test_guide_rule_requires_an_outcome(self):
+        with pytest.raises(PydanticValidationError) as failure:
+            GuideRule.from_dict({"rule": _GUIDE_RULE["rule"], "name": "Name"})
+        assert failure.value.errors()[0]["loc"] == ("outcome",)
 
     def test_guide_scan_result(self):
-        r = GuideScanResult.from_dict(
+        result = GuideScanResult.from_dict(
             {
+                **_GUIDE_RULE,
                 "guideId": "pii-guide",
                 "matchedKeywords": ["name"],
-                "rule": {
-                    "id": "pii-rule",
-                    "name": "Contains PII",
-                    "outcome": {"rendered": "HIGH"},
-                },
-                "spans": [{"keyword": "name", "start": 0, "end": 4}],
+                "spans": [{"label": "Name", "span": {"start": 5, "end": 9}}],
             }
         )
-        assert r.guide_id == "pii-guide"
-        assert r.rule.id == "pii-rule"
-        assert len(r.spans) == 1
+        assert result.rule.artifact.id == result.guide_id == "pii-guide"
+        assert result.matched_keywords == ["name"]
+        match = result.spans[0]
+        assert isinstance(match, GuideScanSpan)
+        assert match.label == "Name"
+        assert (match.span.start, match.span.end) == (5, 9)
 
     def test_guide_scan_result_must_name_its_guide(self):
         with pytest.raises(PydanticValidationError) as failure:
             GuideScanResult.from_dict(
-                {
-                    "matchedKeywords": [],
-                    "rule": {
-                        "id": "r1",
-                        "name": "Rule",
-                        "outcome": {"rendered": "HIGH"},
-                    },
-                    "spans": [],
-                }
+                {**_GUIDE_RULE, "matchedKeywords": [], "spans": []}
             )
         assert failure.value.errors()[0]["loc"] == ("guideId",)
 
     def test_evaluation_result(self):
-        e = EvaluationResult.from_dict(
+        result = EvaluationResult.from_dict(
             {
-                "guideId": "pii-guide",
-                "aggregatedMarking": "HIGH",
-                "selectedRules": [{"id": "r1", "name": "R1", "outcome": {}}],
+                "targets": [
+                    {
+                        "scheme": {
+                            "kind": "scheme",
+                            "id": "levels",
+                            "version": "1.0.0",
+                        },
+                        "rendered": "HIGH",
+                        "effectiveMarkings": ["HIGH"],
+                    }
+                ],
+                "selectedRules": [_GUIDE_RULE],
                 "activeComputedRules": [],
-                "effectiveMarkings": ["HIGH"],
                 "breakdown": [],
                 "contributingBreakdown": [],
             }
         )
-        assert e.guide_id == "pii-guide"
-        assert e.aggregated_marking == "HIGH"
+        assert result.targets[0].scheme.id == "levels"
+        assert result.targets[0].rendered == "HIGH"
+        assert result.selected_rules[0].rule.artifact.id == "pii-guide"
+
+
+def test_unread_mark_distinguishes_unexamined_text_from_an_empty_error_list():
+    wire = {
+        "text": "(?)",
+        "inner": "?",
+        "leading": True,
+        "span": {"start": 0, "end": 3},
+        "proposedFixes": [],
+    }
+    assert UnreadMark.from_dict(wire).errors is None
+    assert UnreadMark.from_dict({**wire, "errors": []}).errors == []

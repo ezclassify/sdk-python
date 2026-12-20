@@ -13,6 +13,7 @@ import re
 from dataclasses import dataclass
 from typing import (
     TYPE_CHECKING,
+    Callable,
     Any,
     Dict,
     Iterable,
@@ -28,9 +29,10 @@ import httpx
 from pydantic import ValidationError as PydanticValidationError
 
 from .models import (
-    _CtxListResponseBody,
-    _CtxVersionsResponseBody,
-    _HealthResponse,
+    ContextList,
+    ContextVersions,
+    ErrorDetail,
+    Health,
 )
 
 from ._deadline import deadline_transport, request_deadline, require_timeout
@@ -39,32 +41,38 @@ from ._spec_version import CLIENT_SPEC_VERSION
 logger = logging.getLogger(__name__)
 
 
+@dataclass(frozen=True)
+class ResponseInfo:
+    """Metadata for a single HTTP response. A cache hit produces no callback."""
+
+    request_id: str | None
+    status_code: int
+    method: str
+    path: str
+
+
+def _notify_response(
+    callback: Callable[[ResponseInfo], None] | None, response: httpx.Response
+) -> None:
+    if callback is not None:
+        callback(
+            ResponseInfo(
+                response.headers.get("X-Request-Id"),
+                response.status_code,
+                response.request.method,
+                response.request.url.path,
+            )
+        )
+
+
 class EzClassifyClientError(Exception):
-    """Raised when the EzClassify REST API cannot satisfy a request.
+    """An API refusal or client failure.
 
-    Every refusal reaches callers as this type. The refusals a caller is
-    likely to handle on their own raise a subclass: :class:`InvalidInputError`
-    (400 ``INVALID_INPUT``), :class:`BodyLimitError` and
-    :class:`WorkLimitError` (413), :class:`GuideNotFoundError` (404
-    ``guide_not_found``), :class:`ServiceUnavailableError` (503) and
-    :class:`ServerTimeoutError` (504).
-
-    Attributes:
-        status_code: The HTTP status, or ``0`` when no response arrived.
-        code: The stable machine-readable failure class, such as
-            ``INVALID_INPUT``, when the server names one. A 400 carries
-            ``INVALID_INPUT`` for a request the operation does not accept,
-            including a query parameter or body field it does not declare.
-        detail: What the failure is about, beside ``code``. For an undeclared
-            query parameter it is ``query: <name>``.
-        payload: The parsed JSON error object, or ``None`` when the body was
-            not one.
-        retry_after: Seconds to wait before sending the request again, set on
-            a 429 from the ``Retry-After`` header and, when the header is
-            absent or unusable, from the body's ``retryAfter``, and on a 503
-            from the ``Retry-After`` header alone. ``None`` on every other
-            status. The client never sleeps or retries on its own; waiting is
-            the caller's decision, bounded however it chooses.
+    Read ``code`` for the open set of machine-readable codes, ``detail`` for
+    a structured location or reason and ``request_id`` for the server's
+    correlation id. A failure before a response has status zero and no id.
+    ``payload`` preserves the parsed error body. A 429 or 503 may supply
+    ``retry_after`` in seconds. The caller decides whether to retry.
     """
 
     def __init__(
@@ -73,7 +81,8 @@ class EzClassifyClientError(Exception):
         status_code: int = 0,
         *,
         code: str | None = None,
-        detail: str | None = None,
+        detail: ErrorDetail | None = None,
+        request_id: str | None = None,
         payload: Dict[str, Any] | None = None,
         retry_after: float | None = None,
     ) -> None:
@@ -81,6 +90,7 @@ class EzClassifyClientError(Exception):
         self.status_code = status_code
         self.code = code
         self.detail = detail
+        self.request_id = request_id
         self.payload = payload
         self.retry_after = retry_after
 
@@ -121,13 +131,8 @@ class RequestTimeoutError(EzClassifyClientError, TimeoutError):
 
 
 class InvalidInputError(EzClassifyClientError):
-    """Raised for a 400 with code ``INVALID_INPUT``.
-
-    The server refused the request as written: a field it cannot read, a
-    format, concept or category the scheme does not declare, or a query
-    parameter or body field the operation does not declare. ``detail`` names
-    what was refused, such as ``outputFormat: nope`` or ``query: scheme``.
-    Sending the same request again gets the same answer.
+    """Invalid input. An unpaired surrogate in document text is rejected
+    locally as INVALID_INPUT with reason invalid-unicode and status zero.
     """
 
 
@@ -141,18 +146,7 @@ class BodyLimitError(EzClassifyClientError):
 
 
 class WorkLimitError(EzClassifyClientError):
-    """Raised for a 413 with code ``WORK_LIMIT``.
-
-    The call reached the deployment's work ceiling before it could produce a
-    complete result, so the server gave no answer rather than a partial one.
-    The same request gets the same answer; send less.
-
-    Attributes:
-        limit: The limit the call reached, read from ``detail`` (written
-            ``workLimit: <limit>``): ``input-length``, ``transitions``,
-            ``lookups``, ``live-states`` or ``sweep``. ``None`` when the
-            server did not name one.
-    """
+    """Work exceeded the deployment ceiling. The reported ceiling is in ``limit``."""
 
     def __init__(
         self,
@@ -160,7 +154,8 @@ class WorkLimitError(EzClassifyClientError):
         status_code: int = 413,
         *,
         code: str | None = None,
-        detail: str | None = None,
+        detail: ErrorDetail | None = None,
+        request_id: str | None = None,
         payload: Dict[str, Any] | None = None,
         retry_after: float | None = None,
     ) -> None:
@@ -169,10 +164,11 @@ class WorkLimitError(EzClassifyClientError):
             status_code,
             code=code,
             detail=detail,
+            request_id=request_id,
             payload=payload,
             retry_after=retry_after,
         )
-        self.limit = _work_limit(detail)
+        self.limit = detail.limit if detail else None
 
 
 class ServiceUnavailableError(EzClassifyClientError):
@@ -188,13 +184,7 @@ class ServiceUnavailableError(EzClassifyClientError):
 
 
 class GuideNotFoundError(EzClassifyClientError):
-    """Raised for a 404 with code ``guide_not_found``.
-
-    The Context holds no guide with the ``guide_id`` the call named, a blank
-    one included. The client sends a guide id as given and leaves this answer
-    to the server. It is about the guide alone: the handle's cached answers
-    stay.
-    """
+    """A NOT_FOUND response names a guide as the missing resource."""
 
 
 class ServerTimeoutError(EzClassifyClientError):
@@ -207,32 +197,25 @@ class ServerTimeoutError(EzClassifyClientError):
     """
 
 
-_WORK_LIMIT_DETAIL = re.compile(r"workLimit: (\S+)")
-
-
-def _work_limit(detail: str | None) -> str | None:
-    """Read the limit a ``WORK_LIMIT`` refusal names in its ``detail``."""
-    if detail is None:
-        return None
-    match = _WORK_LIMIT_DETAIL.fullmatch(detail)
-    return match.group(1) if match else None
-
-
-def _error_type(status: int, code: str | None) -> type[EzClassifyClientError]:
-    """Choose the error class for a refusal by its status and ``code``."""
-    if status == 400 and code == "INVALID_INPUT":
-        return InvalidInputError
-    if status == 413 and code == "BODY_LIMIT":
-        return BodyLimitError
-    if status == 413 and code == "WORK_LIMIT":
-        return WorkLimitError
-    if status == 404 and code == "guide_not_found":
+def _error_type(
+    status: int, code: str | None, detail: ErrorDetail | None
+) -> type[EzClassifyClientError]:
+    """Retain a typed refusal where the response identifies one."""
+    if (
+        status == 404
+        and code == "NOT_FOUND"
+        and detail
+        and detail.resource
+        and detail.resource.kind == "guide"
+    ):
         return GuideNotFoundError
-    if status == 503:
-        return ServiceUnavailableError
-    if status == 504:
-        return ServerTimeoutError
-    return EzClassifyClientError
+    return {
+        (400, "INVALID_INPUT"): InvalidInputError,
+        (413, "BODY_LIMIT"): BodyLimitError,
+        (413, "WORK_LIMIT"): WorkLimitError,
+        (503, "UNAVAILABLE"): ServiceUnavailableError,
+        (504, "TIMEOUT"): ServerTimeoutError,
+    }.get((status, code or ""), EzClassifyClientError)
 
 
 def _transport_error(exc: httpx.RequestError, path: str, timeout: float) -> Exception:
@@ -296,19 +279,26 @@ def _api_error(response: httpx.Response) -> EzClassifyClientError:
     payload = raw if isinstance(raw, dict) else None
     code = payload.get("code") if payload else None
     detail = payload.get("detail") if payload else None
-    message = (payload.get("error") or payload.get("message")) if payload else None
+    message = payload.get("message") if payload else None
+    try:
+        parsed_detail = (
+            ErrorDetail.model_validate(detail) if isinstance(detail, dict) else None
+        )
+    except PydanticValidationError:
+        parsed_detail = None
     # An unstructured body can be a whole document, and the exception string
     # reaches logs and crash reports, so the message carries a short excerpt.
     # The payload attribute holds the parsed JSON error object when there is
     # one; an unstructured body is not retained past the excerpt.
     summary = message or _excerpt(response.text)
-    code_text = str(code) if code is not None else None
-    error_type = _error_type(response.status_code, code_text)
+    code_text = code if isinstance(code, str) else None
+    error_type = _error_type(response.status_code, code_text, parsed_detail)
     return error_type(
         f"REST API error {response.status_code}: {summary}",
         status_code=response.status_code,
         code=code_text,
-        detail=str(detail) if detail is not None else None,
+        detail=parsed_detail,
+        request_id=response.headers.get("X-Request-Id"),
         payload=payload,
         retry_after=_retry_after(response, payload),
     )
@@ -448,15 +438,6 @@ def _major_minor(version: str) -> str:
     return f"{parts[0]}.{parts[1] if len(parts) > 1 else '0'}"
 
 
-@dataclass
-class PingResult:
-    """Health and build identity returned by the REST deployment."""
-
-    engine_version: str
-    engine_sha: str
-    git_tag: str
-
-
 @dataclass(frozen=True)
 class RestClientCredentials:
     """Independent caller identity and Context authorization credentials.
@@ -535,7 +516,9 @@ class EzClassifyClient:
         headers: Dict[str, str] | None = None,
         credentials: RestClientCredentials | None = None,
         application_id: str | None = None,
+        on_response: Callable[[ResponseInfo], None] | None = None,
     ) -> None:
+        self._on_response = on_response
         self._timeout = require_timeout(timeout)
         self._base = base_url.rstrip("/")
         self._headers = dict(headers or {})
@@ -555,6 +538,7 @@ class EzClassifyClient:
         try:
             with request_deadline(self._timeout):
                 response = self._client.get(path, headers=self._request_headers(path))
+            _notify_response(self._on_response, response)
             response.raise_for_status()
         except httpx.HTTPStatusError as exc:
             raise _api_error(exc.response) from exc
@@ -585,7 +569,7 @@ class EzClassifyClient:
             EzClassifyClientError: The server refused the request or could not
                 be reached. A 429 carries ``retry_after``.
         """
-        return self._get("/v1/ctx", _CtxListResponseBody, "context discovery").contexts
+        return self._get("/v1/ctx", ContextList, "context discovery").contexts
 
     def list_context_versions(self, context_id: str) -> List[str]:
         """List installed versions for one Context, highest version first.
@@ -600,7 +584,7 @@ class EzClassifyClient:
         if not context_id or not context_id.strip() or context_id in {".", ".."}:
             raise ValueError("context_id must not be blank or a dot segment")
         path = f"/v1/ctx/{quote(context_id, safe='')}"
-        body = self._get(path, _CtxVersionsResponseBody, "context version discovery")
+        body = self._get(path, ContextVersions, "context version discovery")
         return body.versions
 
     def context(
@@ -644,6 +628,7 @@ class EzClassifyClient:
             headers=self._headers,
             credentials=self._credentials,
             application_id=self._application_id,
+            on_response=self._on_response,
             disable_cache=disable_cache,
         )
 
@@ -651,11 +636,11 @@ class EzClassifyClient:
         """Return the wire-contract version this client was generated against."""
         return CLIENT_SPEC_VERSION
 
-    def ping(self) -> PingResult:
+    def ping(self) -> Health:
         """Read deployment health and warn once on an engine minor mismatch.
 
         Returns:
-            The engine version, build SHA, and tag the deployment reports.
+            The health report, including the deployed engine and contract versions.
 
         Raises:
             MalformedResponseError: The answer is not the health report the
@@ -663,12 +648,7 @@ class EzClassifyClient:
             EzClassifyClientError: The server refused the request or could not
                 be reached. A 429 carries ``retry_after``.
         """
-        body = self._get("/v1/health", _HealthResponse, "health")
-        result = PingResult(
-            engine_version=body.engine_version,
-            engine_sha=body.engine_sha,
-            git_tag=body.git_tag,
-        )
+        result = self._get("/v1/health", Health, "health")
         if not self._version_warn_emitted and _major_minor(
             CLIENT_SPEC_VERSION
         ) != _major_minor(result.engine_version):

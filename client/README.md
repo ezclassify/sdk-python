@@ -12,7 +12,7 @@ runtime includes TLP 2.0, CVSS and demo subsets of CAPCO and CUI; the full
 CAPCO and CUI schemes are licensed content.
 
 ```sh
-docker run --rm -p 3000:8080 ghcr.io/ezclassify/developer-runtime
+docker run --rm -p 3000:8080 ghcr.io/ezclassify/dev
 ```
 
 ```python

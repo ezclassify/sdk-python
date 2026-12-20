@@ -37,7 +37,7 @@ This example sends your own document text to a runtime that serves the
 account. Start it in another terminal:
 
 ```sh
-docker run --rm -p 3000:8080 ghcr.io/ezclassify/developer-runtime
+docker run --rm -p 3000:8080 ghcr.io/ezclassify/dev
 ```
 
 Then audit the sample memo. `--server` defaults to `http://localhost:3000`,

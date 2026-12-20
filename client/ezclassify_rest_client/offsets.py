@@ -32,3 +32,13 @@ def utf8_index(text: str, byte_offset: int) -> int:
     except UnicodeDecodeError as exc:
         raise ValueError("byte offset splits a UTF-8 code point") from exc
     return len(prefix)
+
+
+def utf8_slice(text: str, start: int, end: int) -> str:
+    """Read a half-open span of UTF-8 bytes from the exact source string."""
+    encoded = text.encode("utf-8")
+    if not 0 <= start <= end <= len(encoded):
+        raise ValueError("span is outside the text or reversed")
+    if any(i < len(encoded) and encoded[i] & 0xC0 == 0x80 for i in (start, end)):
+        raise ValueError("span splits a UTF-8 code point")
+    return encoded[start:end].decode("utf-8")

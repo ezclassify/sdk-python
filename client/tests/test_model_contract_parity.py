@@ -229,10 +229,13 @@ def test_model_agrees_with_its_component(model_name: str, component: str) -> Non
 # Public models generated from no OpenAPI component of their own: inline
 # objects and JSON Schema enums. The component around each one covers it.
 NO_COMPONENT = {
-    "AuditPart",
-    "AuditWhole",
     "Confidence",
-    "StructuralViewCategory",
+    "TextInput",
+    "AggregateDocument",
+    "ErrorResource",
+    "GuideViewCategory",
+    "SchemeViewCategory",
+    "RoleFormats",
 }
 
 

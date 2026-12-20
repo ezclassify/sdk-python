@@ -2,7 +2,7 @@
 
 import pytest
 
-from ezclassify_rest_client import utf8_byte_offset, utf8_index
+from ezclassify_rest_client import utf8_byte_offset, utf8_index, utf8_slice
 
 
 def test_round_trips_combining_and_non_bmp_offsets() -> None:
@@ -23,3 +23,15 @@ def test_rejects_split_code_point_and_out_of_range_offsets() -> None:
 def test_rejects_unpaired_surrogate() -> None:
     with pytest.raises(UnicodeEncodeError):
         utf8_byte_offset("\ud800", 0)
+
+
+def test_utf8_slice_preserves_composed_and_decomposed_text() -> None:
+    text = "é😀e\u0301."
+    assert utf8_slice(text, 2, 9) == "😀e\u0301"
+    assert utf8_slice(text, 10, 10) == ""
+
+
+@pytest.mark.parametrize("start,end", [(1, 2), (0, 1), (1, 1), (-1, 1), (2, 1), (0, 3)])
+def test_utf8_slice_requires_two_ordered_character_boundaries(start, end):
+    with pytest.raises(ValueError):
+        utf8_slice("é", start, end)
