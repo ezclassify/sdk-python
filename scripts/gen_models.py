@@ -25,145 +25,205 @@ OUT = ROOT / "client/ezclassify_rest_client/models.py"
 # the formatter uses for the rest of the tree.
 DOCSTRING_WIDTH = 88
 
-# The generated models, in a deliberate order: it keeps the generated output
-# readable and the long-established package surface stable.  Where each name's
-# schema comes from is decided further down, under "Schema sources".  A name
-# with a leading underscore is a body the client decodes but no public method
-# returns, so it is generated strictly like the rest and kept off the public
-# surface.
+# The declaration order is also the reviewable inventory of package models.
 MODEL_ORDER = [
     "Confidence",
-    "ArtifactReference",
-    "RuleReference",
-    "AssertionReference",
-    "AccessOperand",
-    "AccessComparisonResult",
-    "AccessRuleActivation",
-    "Assertion",
-    "ValidationError",
-    "EngineWarning",
-    "FixConceptReference",
-    "Fix",
-    "Change",
-    "ConceptColor",
-    "AggregateExplanation",
+    "Warning",
     "ValidateResult",
-    "ProcessResult",
-    "TraceEntry",
-    "TraceRepair",
-    "TraceValidationIssue",
-    "TraceInference",
-    "ExplanationTrace",
-    "Suggestion",
-    "AggregateResult",
-    "DiffResult",
-    "ScanMatch",
-    "ScanLimits",
-    "UnreadMark",
-    "ScanUnmarkedSpan",
-    "ScanResponseBody",
-    "AccessRuleResult",
     "AccessDecision",
-    "GuideRule",
-    "GuideScanSpan",
-    "GuideScanResult",
-    "GuideBreakdownEntry",
-    "EvaluationResult",
-    "CoverageReport",
-    "ConceptDescription",
-    "Notice",
-    "SuggestResult",
-    "AccessRuleDescription",
     "AccessRequirementsDescription",
-    "ConceptView",
-    "StructuralViewCategory",
-    "StructuralView",
-    "MarkingValidation",
-    "DocumentWholeSurface",
-    "AuditWhole",
-    "UnmarkedSpan",
-    "AuditPart",
-    "Term",
-    "ReferenceSurfaceLabel",
-    "SchemeSummary",
-    "CategoryView",
-    "FormatView",
-    "LabelPresetView",
-    "SchemeScope",
-    "DocumentAuditReport",
-    "ContextResolution",
-    "AssessmentLimitation",
-    "ContentEvidenceSpan",
-    "GuideSummary",
-    "DocumentPassage",
-    "GuideNomination",
-    "GuideFindingDetermination",
-    "ManualGuideSelectionInput",
-    "ManualGuideSelection",
-    "GuideDeterminationInput",
-    "GuideRuleSelection",
-    "GuideFactReference",
+    "AccessRuleDescription",
+    "AccessRuleResult",
+    "AccessRules",
+    "AggregateExplanation",
+    "AggregateResult",
+    "ArtifactReference",
+    "Assertion",
+    "AssertionReference",
     "AssertionSupport",
-    "GuideBasis",
-    "RenderedSurface",
-    "GuideComputedRule",
-    "GuideCompiledDetail",
-    "GuideCompiledResult",
-    "GuideUnitEvaluation",
-    "GuideContentEvaluation",
-    "GuideScopeCoverage",
-    "DocumentGuideAssessment",
-    "GuideActor",
-    "GuideDecisionResult",
-    "GuideDecisionRecord",
+    "AssessmentLimitation",
+    "CalendarDateValueEncoding",
+    "CategoryView",
+    "Change",
+    "CheckCoverageResult",
+    "CompositeEncodingField",
+    "CompositeValueEncoding",
+    "ConceptColor",
+    "ConceptDescription",
+    "ConceptModernization",
+    "ConceptNotice",
+    "ConceptSuggestion",
+    "ConceptView",
+    "ConditionResult",
+    "ContentEvidenceSpan",
+    "ContextAccessCheckRequest",
+    "ContextAccessDecisionResult",
+    "ContextAccessDescribeRequirementsRequest",
+    "ContextAccessRequirementsResult",
+    "ContextComponentDescriptor",
+    "ContextCrosswalkCandidate",
+    "ContextCrosswalkDescriptor",
+    "ContextCrosswalkSelection",
+    "ContextCrosswalkTranslateRequest",
+    "ContextCrosswalkTranslationResult",
+    "ContextDescription",
+    "ContextDocumentAuditRequest",
+    "ContextDocumentAuditResult",
+    "ContextDocumentDecisionRequest",
+    "ContextDocumentDecisionResult",
+    "ContextGuideEvaluateRequest",
+    "ContextGuideEvaluationResult",
+    "ContextGuideScanRequest",
+    "ContextGuideScanResult",
+    "ContextGuideViewResult",
+    "ContextList",
+    "ContextResolution",
+    "ContextSchemeAggregateRequest",
+    "ContextSchemeAggregateResult",
+    "ContextSchemeApplyPresetRequest",
+    "ContextSchemeCheckCoverageRequest",
+    "ContextSchemeConceptDescriptionResult",
+    "ContextSchemeCoverageResult",
+    "ContextSchemeDescriptor",
+    "ContextSchemeDiffRequest",
+    "ContextSchemeDiffResult",
+    "ContextSchemeExplainRequest",
+    "ContextSchemeExplainResult",
+    "ContextSchemeNoticesRequest",
+    "ContextSchemeNoticesResult",
+    "ContextSchemeProcessRequest",
+    "ContextSchemeProcessResult",
+    "ContextSchemeRenderRequest",
+    "ContextSchemeRenderResult",
+    "ContextSchemeScanRequest",
+    "ContextSchemeScanResult",
+    "ContextSchemeSuggestForCategoriesRequest",
+    "ContextSchemeSuggestForCategoriesResult",
+    "ContextSchemeSuggestRequest",
+    "ContextSchemeSuggestResult",
+    "ContextSchemeValidateRequest",
+    "ContextSchemeValidateResult",
+    "ContextSchemeViewResult",
+    "ContextVersions",
+    "CrosswalkCompletedTranslationResult",
+    "CrosswalkDescription",
+    "CrosswalkForbiddenTranslationResult",
+    "CrosswalkMapping",
+    "CrosswalkMappingForbidMatch",
+    "CrosswalkOutcome",
+    "CrosswalkSelectionForbidMatch",
+    "CrosswalkSelectionOutcome",
+    "DiffResult",
+    "DisplayedAssertion",
+    "DocumentAuditReport",
     "DocumentDecisionResult",
+    "DocumentGuideAssessment",
+    "DocumentMarkingRequirements",
+    "DocumentPartAssessment",
+    "DocumentPassage",
     "DocumentResponseCounts",
     "DocumentResponseProjection",
-    "RenderResponse",
-    "ContextSchemeProcessResult",
-    "ContextSchemeValidateResult",
-    "ContextSchemeExplainResult",
-    "ContextSchemeSuggestResult",
-    "ContextSchemeSuggestForCategoriesResult",
-    "ContextSchemeAggregateResult",
-    "ContextSchemeScanResult",
-    "ContextSchemeRenderResult",
-    "ContextSchemeCoverageResult",
-    "ContextSchemeConceptDescriptionResult",
-    "ContextSchemeDiffResult",
-    "ContextSchemeNoticesResult",
-    "ContextSchemeViewResult",
-    "ContextGuideScanResult",
-    "ContextGuideEvaluationResult",
-    "ContextGuideViewResult",
-    "ContextAccessDecisionResult",
-    "ContextAccessRequirementsResult",
-    "CtxAccessRulesResponseBody",
-    "_HealthResponse",
-    "_CtxListResponseBody",
-    "_CtxVersionsResponseBody",
-    "ContextComponent",
-    "ContextSchemeDescriptor",
-    "ContextDescription",
-    "ContextCrosswalkTranslationResult",
-    "CtxCrosswalkDescribeResponseBody",
-    "ContextDocumentAuditResult",
-    "ContextDocumentDecisionResult",
+    "DocumentUnmarkedSpan",
+    "DocumentWholeOccurrence",
+    "DocumentWholeSurface",
+    "EachAffix",
+    "EmbeddedMarkingStyle",
+    "ErrorDetail",
+    "ErrorResponse",
+    "EvaluationResult",
+    "ExplanationTrace",
+    "Fix",
+    "FormatHeaderAssociation",
+    "FormatSyntax",
+    "FormatView",
+    "GuideActor",
+    "GuideBasis",
+    "GuideBreakdownEntry",
+    "GuideCompiledDetail",
+    "GuideCompiledResult",
+    "GuideComputedRule",
+    "GuideContentEvaluation",
+    "GuideDecisionRecord",
+    "GuideDecisionResult",
+    "GuideDeterminationInput",
+    "GuideDuration",
+    "GuideFactReference",
+    "GuideFindingDetermination",
+    "GuideNomination",
+    "GuideRule",
+    "GuideRuleLink",
+    "GuideRuleOutcome",
+    "GuideRuleView",
+    "GuideScanResult",
+    "GuideScanSpan",
+    "GuideSelection",
+    "GuideStructuralView",
+    "GuideSummary",
+    "GuideTargetResult",
+    "GuideUnitCoverage",
+    "GuideUnitEvaluation",
+    "Health",
+    "InputSpan",
+    "LabelPresetView",
+    "ManualGuideSelection",
+    "ManualGuideSelectionInput",
+    "MarkingDocument",
+    "MarkingInput",
+    "MarkingValidation",
+    "Notice",
+    "PresetSuggestion",
+    "ProcessResult",
+    "Readiness",
+    "RecognitionCorrection",
+    "RecognitionResult",
+    "RecognitionWithCorrections",
+    "ReferenceSurfaceLabel",
+    "RenderAssessment",
+    "RenderFieldConflict",
+    "RenderResult",
+    "RenderedSurface",
+    "RuleReference",
+    "ScanDocumentMarkings",
+    "ScanLimits",
+    "ScanOutcome",
+    "ScanResult",
+    "SchemeScope",
+    "SchemeStructuralView",
+    "SchemeSummary",
+    "SuggestResult",
+    "SuggestionRequirement",
+    "Term",
+    "TextSpan",
+    "TextValueEncoding",
+    "TierComposition",
+    "TraceEntry",
+    "TraceInference",
+    "TraceRepair",
+    "TraceValidationIssue",
+    "UnreadMark",
+    "UnrepresentableFact",
+    "UnrepresentableOutput",
+    "TextInput",
+    "AggregateDocument",
+    "ErrorResource",
+    "GuideViewCategory",
+    "SchemeViewCategory",
+    "RoleFormats",
+    "ValidationError",
 ]
 
 JSON_TOP = {
     "Assertion": "assertion",
     "ValidationError": "validation-error",
-    "EngineWarning": "warning",
+    "Warning": "warning",
     "Fix": "fix",
     "Change": "change",
     "ValidateResult": "validate-result",
     "ProcessResult": "process-result",
     "ExplanationTrace": "explanation-trace",
-    "Suggestion": "suggestion",
     "AggregateResult": "aggregate-result",
     "DiffResult": "diff-result",
-    "ScanMatch": "scan-result",
+    "ScanResult": "scan-result",
     "AccessRuleResult": "access-rule-result",
     "AccessDecision": "access-decision",
     "GuideScanSpan": "guide-scan-span",
@@ -172,35 +232,10 @@ JSON_TOP = {
     "SuggestResult": "suggest-result",
 }
 
-REF_RENAMES = {
-    "Warning": "EngineWarning",
-    # The canonical JSON Schemas call the collected-notice shape
-    # CollectedNotice; the OpenAPI component this package publishes it from is
-    # Notice. Same schema, two spellings, so the results that carry a notice
-    # list resolve to the exported model instead of an opaque dictionary.
-    "CollectedNotice": "Notice",
-    "ScanResult": "ScanMatch",
-    "CheckCoverageResult": "CoverageReport",
-    "DocumentUnmarkedSpan": "UnmarkedSpan",
-    "SchemeViewResponse": "StructuralView",
-    "GuideViewResponse": "StructuralView",
-    "CtxComponentDescriptor": "ContextComponent",
-    "CtxDescribeResponseBody": "ContextDescription",
-}
+REF_RENAMES = {"AssertionConfidence": "Confidence"}
 
 BASE_MIXINS = {
     "ContextDescription": "_ContextDescriptionMixin",
-}
-
-# Public models declared as a subclass of another public model, because the
-# contract defines them that way: a process result is a validate result with
-# the authoring answers added. The subclass declares only the fields its base
-# does not, so a ProcessResult goes wherever a ValidateResult is expected.
-# Every field the two share has to come out of the generator exactly as it
-# does on the base, or the subclass would quietly narrow or widen it;
-# `Generator.inheritance_conflicts` checks that before anything is rendered.
-BASE_MODELS = {
-    "ProcessResult": "ValidateResult",
 }
 
 DEFAULTS: dict[tuple[str, str], str] = {
@@ -231,43 +266,56 @@ CLOSED_ON_CONSTRUCTION = {"Assertion", "GuideActor", "GuideFindingDetermination"
 # says exactly that and names the tables.
 # ---------------------------------------------------------------------------
 
-# Anonymous canonical objects that have established public Python names.  The
-# value is (document kind, root schema name, property path within it).
-INLINE_SOURCES = {
-    "Confidence": ("json", "assertion", ("properties", "confidence")),
-    "AuditWhole": ("openapi", "DocumentAuditReport", ("properties", "wholes", "items")),
-    "AuditPart": ("openapi", "DocumentAuditReport", ("properties", "parts", "items")),
-    # Was its own component until the contract inlined it.  Pointing at the
-    # property rather than at a component name also survives the reverse move:
-    # if the items schema becomes a $ref again, resolve_schema_ref follows it.
-    "StructuralViewCategory": (
+# Public nested objects named by their containing component and property.
+INLINE_SOURCES: dict[str, tuple[str, str, tuple[str | int, ...]]] = {
+    "TextInput": (
         "openapi",
-        "SchemeViewResponse",
+        "ConceptView",
+        (
+            "properties",
+            "textInput",
+        ),
+    ),
+    "AggregateDocument": (
+        "openapi",
+        "ContextSchemeAggregateRequest",
+        (
+            "properties",
+            "document",
+        ),
+    ),
+    "ErrorResource": (
+        "openapi",
+        "ErrorDetail",
+        (
+            "properties",
+            "resource",
+        ),
+    ),
+    "GuideViewCategory": (
+        "openapi",
+        "GuideStructuralView",
         ("properties", "categories", "items"),
     ),
+    "SchemeViewCategory": (
+        "openapi",
+        "SchemeStructuralView",
+        ("properties", "categories", "items"),
+    ),
+    "RoleFormats": (
+        "openapi",
+        "SchemeSummary",
+        (
+            "properties",
+            "roleFormats",
+        ),
+    ),
 }
-
-# Public names whose canonical source is an OpenAPI component under a
-# different name.  Distinct from REF_RENAMES, which rewrites $ref targets
-# encountered while rendering; this names where a model itself comes from.
-COMPONENT_SOURCES = {
-    "CoverageReport": "CheckCoverageResult",
-    "StructuralView": "SchemeViewResponse",
-    "UnmarkedSpan": "DocumentUnmarkedSpan",
-    "ContextComponent": "CtxComponentDescriptor",
-    "ContextDescription": "CtxDescribeResponseBody",
-    "_HealthResponse": "HealthResponse",
-    "_CtxListResponseBody": "CtxListResponseBody",
-    "_CtxVersionsResponseBody": "CtxVersionsResponseBody",
-}
-
-# Public names sourced from a JSON Schema `definitions` entry rather than from
-# an OpenAPI component.
-DEFINITION_SOURCES = {"GuideRule", "FixConceptReference"}
-
+COMPONENT_SOURCES = {"Confidence": "AssertionConfidence"}
+DEFINITION_SOURCES: set[str] = set()
 INLINE_TYPES = {
-    ("DocumentAuditReport", "wholes"): "List[AuditWhole]",
-    ("DocumentAuditReport", "parts"): "List[AuditPart]",
+    (owner, str(path[1])): f"List[{name}]" if path[-1] == "items" else name
+    for name, (_, owner, path) in INLINE_SOURCES.items()
 }
 
 
@@ -283,41 +331,8 @@ class EnumOverride(NamedTuple):
     known: str
 
 
-# Canonical schemas intentionally expose rich guide internals.  The Python
-# facade has always treated these leaf declarations as opaque dictionaries;
-# retaining that ergonomic boundary avoids exporting dozens of incidental
-# authoring types while the surrounding wire model remains generated.
 TYPE_OVERRIDES: dict[tuple[str, str], str | EnumOverride] = {
     ("Assertion", "confidence"): EnumOverride("Confidence"),
-    ("GuideRule", "outcome"): "Dict[str, Any]",
-    ("GuideBreakdownEntry", "outcome"): "Dict[str, Any]",
-    ("StructuralView", "categories"): "List[StructuralViewCategory]",
-    # One model serves scheme views, whose entries are concepts, and guide
-    # views, whose entries are rules. A concept entry typed here would refuse
-    # every guide view, so the entries stay open dictionaries.
-    ("StructuralViewCategory", "items"): "List[Dict[str, Any]]",
-    ("StructuralView", "uncategorized"): "List[Dict[str, Any]]",
-    # Scheme resource reads. Same boundary the guide internals above draw, and
-    # the same one the .NET client draws on these exact fields: author-keyed
-    # open maps and the recursive match DSL stay dictionaries rather than
-    # exporting dozens of incidental authoring types.
-    #
-    # `rollup` and `sort` are authoring declarations with several shapes.
-    ("CategoryView", "rollup"): "Any",
-    ("CategoryView", "sort"): "Optional[Union[str, List[str]]]",
-    ("FormatView", "mode"): EnumOverride("Literal['inline', 'block']"),
-    # An open `additionalProperties` map of author-chosen keys. A generated
-    # class would have zero fields and be strictly worse than the mapping.
-    ("SchemeSummary", "vocabulary"): "Optional[Dict[str, Term]]",
-    ("SchemeSummary", "contextFormats"): "Optional[Dict[str, List[str]]]",
-    # This contract-owned payload is a discriminated union. Keep its envelope
-    # typed while preserving the complete union payload as JSON until this
-    # deliberately small generator supports named union variants.
-    ("ContextCrosswalkTranslationResult", "result"): "Dict[str, Any]",
-    # Each crosswalk's mappings and selections carry the same union-shaped
-    # reviewed decisions as a translation, so the inventory keeps each entry
-    # as JSON on the same terms.
-    ("CtxCrosswalkDescribeResponseBody", "crosswalks"): "List[Dict[str, Any]]",
 }
 
 
@@ -356,7 +371,17 @@ class Generator:
         for schema in self.json_schemas.values():
             for name, definition in schema.get("definitions", {}).items():
                 self.definitions.setdefault(name, definition)
-        self.public = set(MODEL_ORDER)
+        self.unions = {
+            name: component
+            for name, component in self.components.items()
+            if "discriminator" in component
+        }
+        self.tags = {
+            (ref.rsplit("/", 1)[1], union["discriminator"]["propertyName"])
+            for union in self.unions.values()
+            for ref in union["discriminator"]["mapping"].values()
+        }
+        self.public = set(MODEL_ORDER) | self.unions.keys()
         self.request_components = self.reachable_components("requestBody")
         self.response_components = self.reachable_components("responses")
 
@@ -415,8 +440,6 @@ class Generator:
         That is its ``COMPONENT_SOURCES`` entry, else the component of the
         same name, else the single component ``REF_RENAMES`` folds into it.
         """
-        if name in COMPONENT_SOURCES:
-            return COMPONENT_SOURCES[name]
         if name in self.components:
             component = name
         else:
@@ -629,22 +652,6 @@ class Generator:
                         f"  {table_name}[{owner!r}]: not in MODEL_ORDER, so the "
                         "entry is never consulted"
                     )
-        for owner, base in BASE_MODELS.items():
-            for role, model in (("subclass", owner), ("base", base)):
-                if model not in self.public:
-                    problems.append(
-                        f"  BASE_MODELS[{owner!r}]: the {role} {model} is not in "
-                        "MODEL_ORDER"
-                    )
-            if (
-                owner in self.public
-                and base in self.public
-                and MODEL_ORDER.index(base) > MODEL_ORDER.index(owner)
-            ):
-                problems.append(
-                    f"  BASE_MODELS[{owner!r}]: {base} comes after {owner} in "
-                    "MODEL_ORDER, so the subclass would be declared before its base"
-                )
         for owner in sorted(CLOSED_ON_CONSTRUCTION):
             if owner not in self.public:
                 problems.append(
@@ -658,39 +665,6 @@ class Generator:
                 )
         return problems
 
-    def inheritance_conflicts(self) -> list[str]:
-        """Report a subclass whose own schema disagrees with what it inherits.
-
-        A model in ``BASE_MODELS`` inherits its base's fields rather than
-        declaring them. That is only right when its own schema gives every
-        shared field exactly what the base's schema gives it: the same type,
-        requiredness and default, so the emitted declarations are identical.
-        It also has to have every field of its base, or it would inherit one
-        the contract does not give it.
-        """
-        problems: list[str] = []
-        for owner, base in BASE_MODELS.items():
-            if owner not in self.public or base not in self.public:
-                continue  # already reported by stale_overrides
-            try:
-                own = self.field_lines(owner)
-                inherited = self.field_lines(base)
-            except MissingSchemaSource:
-                continue  # already reported by unresolved_sources
-            for wire, line in inherited.items():
-                if wire not in own:
-                    problems.append(
-                        f"  BASE_MODELS[{owner!r}]: {owner} has no {wire!r} "
-                        f"property, so it must not inherit one from {base}"
-                    )
-                elif own[wire] != line:
-                    problems.append(
-                        f"  BASE_MODELS[{owner!r}]: {owner} would declare "
-                        f"`{own[wire].strip()}` but inherits "
-                        f"`{line.strip()}` from {base}"
-                    )
-        return problems
-
     def preflight(self) -> None:
         """Fail loudly, once, before rendering anything.
 
@@ -702,11 +676,7 @@ class Generator:
             raise MissingSchemaSource(
                 "MODEL_ORDER is empty, so this check would inspect nothing"
             )
-        problems = (
-            self.unresolved_sources()
-            + self.stale_overrides()
-            + self.inheritance_conflicts()
-        )
+        problems = self.unresolved_sources() + self.stale_overrides()
         if problems:
             raise MissingSchemaSource(
                 "the vendored contract does not match this generator's "
@@ -771,6 +741,8 @@ class Generator:
         if component is not None:
             if "$ref" in component:
                 return self.ref_type(component["$ref"], model)
+            if component.get("type") == "array" or "anyOf" in component:
+                return self.type_for(component, name, "value", model)
             additional = component.get("additionalProperties")
             if component.get("type") == "object" and isinstance(additional, dict):
                 # Resolve the value schema the same way any other schema is
@@ -809,6 +781,10 @@ class Generator:
         being typed on that model's behalf.
         """
         model = model or owner
+        if (owner, prop) in self.tags:
+            tag = self.resolve_schema_ref(schema)
+            values = tag.get("enum") or [tag["const"]]
+            return "Literal[" + ", ".join(map(repr, values)) + "]"
         if (owner, prop) in TYPE_OVERRIDES:
             override = TYPE_OVERRIDES[(owner, prop)]
             if isinstance(override, str):
@@ -930,6 +906,7 @@ class Generator:
         under their own text, as the contract wrote them. Lines break only at
         spaces, so a hyphenated term such as ``non-skipped`` stays whole.
         """
+        blocks = [text.replace("\\", "\\\\") for text in blocks]
         width = DOCSTRING_WIDTH - len(indent)
         if len(blocks) == 1 and len(blocks[0]) + 6 <= width:
             return f'{indent}"""{blocks[0]}"""'
@@ -957,8 +934,6 @@ class Generator:
     def bases(name: str, closure: str) -> list[str]:
         """The base classes a model is declared with, in MRO order."""
         bases = [BASE_MIXINS[name]] if name in BASE_MIXINS else []
-        if name in BASE_MODELS:
-            bases.append(BASE_MODELS[name])
         if closure == "construction":
             bases.append("_ClosedOnConstruction")
         return bases or ["_WireModel"]
@@ -991,12 +966,6 @@ class Generator:
                 ]
             )
         fields = self.field_lines(name, documented=True)
-        if name in BASE_MODELS:
-            base = BASE_MODELS[name]
-            inherited = self.field_lines(base)
-            fields = {
-                wire: line for wire, line in fields.items() if wire not in inherited
-            }
         lines.extend(fields.values())
         if not fields:
             lines.append("    pass")
@@ -1089,6 +1058,11 @@ from ._model_helpers import (
             "{helpers}", "".join(f"    {helper},\n" for helper in sorted(used))
         )
         body = header + "\n\n".join(classes)
+        for name, union in self.unions.items():
+            prop = snake(union["discriminator"]["propertyName"])
+            variants = ", ".join(v["$ref"].rsplit("/", 1)[-1] for v in union["oneOf"])
+            body += f"\n\n{name} = Annotated[Union[{variants}], Field(discriminator={prop!r})]\n"
+            body += self.docstring(self.summary(name, union), indent="") + "\n"
         body += "\n\n\n# Resolve postponed references after every generated declaration exists.\n"
         body += (
             "for _model_name in "
