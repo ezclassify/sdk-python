@@ -332,7 +332,7 @@ The refusals you are most likely to handle are subclasses of
 
 A success the contract does not allow raises `MalformedResponseError`, a
 subclass of `EzClassifyClientError` whose `path` names the member, such as
-`$.result.errors[0].code`. That covers a body that is not JSON, the wrong shape,
+`$.result.errors[0].kind`. That covers a body that is not JSON, the wrong shape,
 or one where a member the contract requires is missing, or null where null is
 not allowed. Such an answer is never cached. `ValueError` is reserved for your
 own arguments.

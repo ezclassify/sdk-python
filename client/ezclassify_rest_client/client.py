@@ -108,7 +108,7 @@ class MalformedResponseError(EzClassifyClientError):
     Attributes:
         path: Where in the body the contract was broken, as a JSONPath from
             its root: ``$`` for the body itself, or a member such as
-            ``$.result.errors[0].code``.
+            ``$.result.errors[0].kind``.
     """
 
     def __init__(self, message: str, status_code: int, *, path: str) -> None:
