@@ -145,7 +145,7 @@ A success the contract does not allow raises `MalformedResponseError`, a
 subclass of `EzClassifyClientError`: a body that is not JSON, is the wrong
 shape, or where a member the contract requires is missing at any depth, or
 null where the contract does not allow null. Its `path` says where, in JSONPath, such
-as `$.result.errors[0].code`. That points at the server or something in
+as `$.result.errors[0].kind`. That points at the server or something in
 between, such as a proxy. A `ValueError` is only ever about your own
 arguments.
 
