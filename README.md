@@ -35,7 +35,7 @@ built-in Contexts, such as `capco-demo` and `cedar-valley`, over real HTTP, with
 no license, credentials or account. Your application stays Python.
 
 ```sh
-docker run --rm -p 3000:8080 ghcr.io/ezclassify/developer-runtime
+docker run --rm -p 3000:8080 ghcr.io/ezclassify/dev
 ```
 
 Then connect the normal client to it:
