@@ -393,7 +393,17 @@ class TestAccessRequirementsDescriptionFromDict:
         r = AccessRequirementsDescription.from_dict(
             {
                 "marking": "HIGH/CA",
-                "assertions": [],
+                "assertions": [
+                    {
+                        "assertion": {
+                            "categoryId": "level",
+                            "conceptId": "high",
+                            "source": "parse",
+                            "confidence": "certain",
+                        },
+                        "display": "HIGH",
+                    }
+                ],
                 "access": {"kind": "access", "id": "acc1", "version": "1"},
                 "scheme": {
                     "kind": "scheme",
@@ -410,13 +420,14 @@ class TestAccessRequirementsDescriptionFromDict:
                 "rules": [],
                 "combinedRequirementText": "HIGH/CA",
                 "combinedAttributesNeeded": ["HIGH", "CA"],
-                "assertionDisplays": [],
                 "lines": ["l1"],
             }
         )
         assert r.marking == "HIGH/CA"
         assert r.applied_rules[0].rule_id == "ar1"
         assert r.combined_attributes_needed == ["HIGH", "CA"]
+        assert r.assertions[0].assertion.category_id == "level"
+        assert r.assertions[0].display == "HIGH"
 
 
 class TestStructuralViewCategoryFromDict:

@@ -2947,8 +2947,17 @@ class TestAccess:
                 json=_envelope(
                     {
                         "marking": "HIGH/I",
-                        "assertions": [],
-                        "assertionDisplays": [],
+                        "assertions": [
+                            {
+                                "assertion": {
+                                    "categoryId": "level",
+                                    "conceptId": "high",
+                                    "source": "parse",
+                                    "confidence": "certain",
+                                },
+                                "display": "HIGH",
+                            }
+                        ],
                         "access": _artifact("access", "ap"),
                         "scheme": _artifact("scheme", "s"),
                         "appliedRules": [_rule("access", "ap")],
@@ -2964,6 +2973,8 @@ class TestAccess:
         result = _connect().access.describe_requirements("HIGH/I")
         assert isinstance(result, ContextAccessRequirementsResult)
         assert result.result.combined_attributes_needed == ["team"]
+        assert result.result.assertions[0].assertion.concept_id == "high"
+        assert result.result.assertions[0].display == "HIGH"
 
     @respx.mock
     def test_rules(self):
