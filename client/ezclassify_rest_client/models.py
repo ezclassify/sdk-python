@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@aae196e0f6df6e6f2a64a777b28ec3cd20b98779ab0057de7a391b8b672314da. DO NOT EDIT.
+# Code generated from vendored contracts@77502717dd938574900a5be975ca88c842c0e0ef4e808a020b0fb77167a6623f. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -235,17 +235,13 @@ class AccessRequirementsDescription(_WireModel):
     """Qualified rules activated by the trusted target."""
     rules: List[AccessRuleDescription]
     """Per-rule immutable-policy descriptions."""
-    combined_requirement_text: str = Field(alias='combinedRequirementText')
-    """Combined human-readable requirement expression."""
     combined_attributes_needed: List[str] = Field(alias='combinedAttributesNeeded')
     """Union of subject and environment paths needed to evaluate the target."""
 
 class AccessRuleDescription(_WireModel):
-    """Human-readable description of a single access rule.
-
-    Returned by `AccessEngineAdapter.describeAllAccessRules`. Tooling (LLM agents, UI
-    tooltips) can render `requirementText` directly or walk `attributesNeeded` to know
-    which `userAttributes` values a caller has to provide.
+    """Public information about an access rule. Show the name and any explanation the
+    policy author supplied. Use `attributesNeeded` to collect inputs for an access
+    check.
     """
 
     rule: RuleReference
@@ -257,11 +253,7 @@ class AccessRuleDescription(_WireModel):
     name: str
     """Human-readable rule name."""
     description: Optional[str] = None
-    """Optional policy-authored description."""
-    requirement_text: str = Field(alias='requirementText')
-    """Human-readable requirement expression."""
-    when_text: Optional[str] = Field(default=None, alias='whenText')
-    """Human-readable activation expression."""
+    """Public explanation supplied by the policy author."""
     attributes_needed: List[str] = Field(alias='attributesNeeded')
     """Subject or environment paths required to evaluate the rule."""
     depends_on: List[RuleReference] = Field(alias='dependsOn')
@@ -2876,8 +2868,6 @@ class GuideRuleView(_WireModel):
     """The rule's outcome for display: its rendered marking, or its concept ids listed in
     order when it has none. Empty when the outcome carries neither.
     """
-    when_text: Optional[str] = Field(default=None, alias='whenText')
-    """The rule's `when` condition in words. Set only on a computed rule."""
     is_computed: StrictBool = Field(alias='isComputed')
     """True when the rule has a `when` condition and is activated by it."""
     matcher_labels: List[str] = Field(alias='matcherLabels')
@@ -4379,7 +4369,6 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessDecision': {'r': [('granted', False), ('r
                                          ('scheme', False),
                                          ('appliedRules', False),
                                          ('rules', False),
-                                         ('combinedRequirementText', False),
                                          ('combinedAttributesNeeded', False)],
                                    'p': {'displayColor': 'ConceptColor',
                                          'assertions': {'i': 'DisplayedAssertion'},
@@ -4391,7 +4380,6 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessDecision': {'r': [('granted', False), ('r
                                  ('access', False),
                                  ('scheme', False),
                                  ('name', False),
-                                 ('requirementText', False),
                                  ('attributesNeeded', False),
                                  ('dependsOn', False),
                                  ('overrides', False)],
