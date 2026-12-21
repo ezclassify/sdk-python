@@ -2962,9 +2962,7 @@ class TestAccess:
                         "scheme": _artifact("scheme", "s"),
                         "appliedRules": [_rule("access", "ap")],
                         "rules": [],
-                        "combinedRequirementText": "internal only",
                         "combinedAttributesNeeded": ["team"],
-                        "lines": [],
                     }
                 ),
                 headers=_HDR,
@@ -2983,11 +2981,9 @@ class TestAccess:
             "access": _artifact("access", "ap"),
             "scheme": _artifact("scheme", "s"),
             "name": "Internal",
-            "requirementText": "internal only",
             "attributesNeeded": ["team"],
             "dependsOn": [],
             "overrides": [],
-            "lines": [],
         }
         route = respx.get(_ctx_url("access/rules")).mock(
             return_value=httpx.Response(200, json={"rules": [rule]}, headers=_HDR)
@@ -2995,6 +2991,8 @@ class TestAccess:
         result = _connect().access.rules()
         assert isinstance(result, AccessRules)
         assert result.rules[0].name == "Internal"
+        assert result.rules[0].description is None
+        assert result.rules[0].attributes_needed == ["team"]
         assert route.called
 
     @respx.mock
