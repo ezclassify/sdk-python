@@ -128,7 +128,6 @@ module ezclassify_rest_client.models
     applied_rules: List[RuleReference] = Field(alias='appliedRules')
     assertions: List[DisplayedAssertion]
     combined_attributes_needed: List[str] = Field(alias='combinedAttributesNeeded')
-    combined_requirement_text: str = Field(alias='combinedRequirementText')
     display_color: Optional[ConceptColor] = Field(default=None, alias='displayColor')
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     marking: Optional[str] = None
@@ -145,10 +144,8 @@ module ezclassify_rest_client.models
     model_config = ConfigDict(populate_by_name=True)
     name: str
     overrides: List[RuleReference]
-    requirement_text: str = Field(alias='requirementText')
     rule: RuleReference
     scheme: ArtifactReference
-    when_text: Optional[str] = Field(default=None, alias='whenText')
   class AccessRuleResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
@@ -1253,7 +1250,6 @@ module ezclassify_rest_client.models
     rationale: Optional[str] = None
     reference: Optional[str] = None
     rule: RuleReference
-    when_text: Optional[str] = Field(default=None, alias='whenText')
   class GuideScanResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     category: Optional[str] = None

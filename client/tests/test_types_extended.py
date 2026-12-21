@@ -370,18 +370,15 @@ class TestAccessRuleDescriptionFromDict:
                     "version": "1",
                 },
                 "name": "Clearance Required",
-                "requirementText": "HIGH/CA required",
-                "attributesNeeded": ["HIGH", "CA"],
+                "attributesNeeded": ["clearance", "country"],
                 "dependsOn": [],
                 "overrides": [],
-                "lines": ["clearance_level >= HIGH"],
-                "description": "desc",
-                "whenText": "when level = HIGH",
+                "description": "Requires high clearance.",
             }
         )
         assert r.access.id == "acc1"
-        assert r.attributes_needed == ["HIGH", "CA"]
-        assert r.when_text == "when level = HIGH"
+        assert r.attributes_needed == ["clearance", "country"]
+        assert r.description == "Requires high clearance."
 
 
 class TestAccessRequirementsDescriptionFromDict:
@@ -418,14 +415,12 @@ class TestAccessRequirementsDescriptionFromDict:
                     }
                 ],
                 "rules": [],
-                "combinedRequirementText": "HIGH/CA",
-                "combinedAttributesNeeded": ["HIGH", "CA"],
-                "lines": ["l1"],
+                "combinedAttributesNeeded": ["clearance", "country"],
             }
         )
         assert r.marking == "HIGH/CA"
         assert r.applied_rules[0].rule_id == "ar1"
-        assert r.combined_attributes_needed == ["HIGH", "CA"]
+        assert r.combined_attributes_needed == ["clearance", "country"]
         assert r.assertions[0].assertion.category_id == "level"
         assert r.assertions[0].display == "HIGH"
 
