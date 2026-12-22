@@ -33,10 +33,8 @@ _PROCESS_EXPECTED = os.environ.get("EZC_SMOKE_EXPECTED", "CONFIDENTIAL")
 # named. The defaults are formats of the default Context's scheme.
 _PROCESS_OUTPUTS = os.environ.get("EZC_SMOKE_OUTPUTS", "default,short").split(",")
 # A Context whose guide nominates a finding in the text below.
-_GUIDE_CONTEXT_ID = os.environ.get("EZC_SMOKE_GUIDE_CONTEXT_ID", "capco-demo")
-_GUIDE_TEXT = os.environ.get(
-    "EZC_SMOKE_GUIDE_TEXT", "A test is scheduled for 12 March."
-)
+_GUIDE_CONTEXT_ID = os.environ.get("EZC_SMOKE_GUIDE_CONTEXT_ID", "cedar-valley")
+_GUIDE_TEXT = os.environ.get("EZC_SMOKE_GUIDE_TEXT", "The supplier bid is attached.")
 
 
 def _credentials() -> object:
@@ -94,11 +92,11 @@ def test_live_process_round_trips_through_v1(live_server: str) -> None:
     assert result.valid is True
     assert result.rendered == _PROCESS_EXPECTED
     assert result.recognition is not None
-    assert result.recognition["status"] == "complete"
+    assert result.recognition.status == "complete"
     assert set(result.renders) == set(_PROCESS_OUTPUTS), (
         "live server did not write exactly the outputs named"
     )
-    assert all("assessment" in rendered for rendered in result.renders.values())
+    assert all(rendered.assessment is not None for rendered in result.renders.values())
     # The reader's call settles the same way and answers the same verdicts.
     assert reading.valid is result.valid
     assert reading.input_was_valid is result.input_was_valid

@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@77502717dd938574900a5be975ca88c842c0e0ef4e808a020b0fb77167a6623f. DO NOT EDIT.
+# Code generated from vendored contracts@a473e5d5a925f12a169fbc7cde3823600a3bb9835733128ef8b4829245ff709d. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -710,6 +710,12 @@ class ConceptDescription(_WireModel):
     """The category the concept belongs to."""
     name: str
     """The concept's display name."""
+    marking: Optional[str] = None
+    """Authored part marking for the concept entry, for reference display."""
+    views_marking: Optional[str] = Field(default=None, alias='viewsMarking')
+    """Part marking for view values. When absent, display the concept marking."""
+    members_marking: Optional[str] = Field(default=None, alias='membersMarking')
+    """Part marking for membership. When absent, display the concept marking."""
     definition: Optional[str] = None
     """What the concept means, as the scheme defines it."""
     guidance: Optional[str] = None
@@ -823,6 +829,12 @@ class ConceptView(_WireModel):
     """Unique concept identifier."""
     name: str
     """Human-readable display name."""
+    marking: Optional[str] = None
+    """Authored part marking for the concept entry, for reference display."""
+    views_marking: Optional[str] = Field(default=None, alias='viewsMarking')
+    """Part marking for view values. When absent, display the concept marking."""
+    members_marking: Optional[str] = Field(default=None, alias='membersMarking')
+    """Part marking for membership. When absent, display the concept marking."""
     views: Dict[str, str]
     """Display representations keyed by view name; includes at least `'default'`."""
     color: Optional[ConceptColor] = None

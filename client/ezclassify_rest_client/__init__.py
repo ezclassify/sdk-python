@@ -5,8 +5,8 @@ and checks access. Needs a running EzClassify runtime::
 
     from ezclassify_rest_client import connect_context
 
-    with connect_context("http://localhost:3000", context_id="capco-demo") as ctx:
-        print(ctx.scheme.validate("SECRET//NOFORN").result.valid)
+    with connect_context("http://localhost:3000", context_id="cedar-valley") as ctx:
+        print(ctx.scheme.validate("CONFIDENTIAL//FINANCIAL INFORMATION").result.valid)
 """
 
 from .client import (

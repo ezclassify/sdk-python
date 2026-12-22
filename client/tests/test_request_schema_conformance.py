@@ -506,7 +506,7 @@ CASES: Dict[str, Tuple[str, Callable[[EzClassifyContext], Any]]] = {
             "default-label", output_format="banner"
         ),
     ),
-    "guide.scan": ("guide/scan", lambda c: c.guide.scan("secret text", guide_id="g1")),
+    "guide.scan": ("guide/scan", lambda c: c.guide.scan("budget text", guide_id="g1")),
     "guide.evaluate": ("guide/evaluate", lambda c: c.guide.evaluate("g1", "r1")),
     "guide.evaluate_many": (
         "guide/evaluate",
@@ -892,7 +892,7 @@ def test_a_closed_check_leaves_a_condition_open() -> None:
             },
         }
     )
-    source = {"reproducibility": "reproducible", "providerId": "nara"}
+    source = {"reproducibility": "reproducible", "providerId": "catalog"}
     assert spec.validate_closed("Probe", source) == [
         "$: required property 'snapshotId' is missing"
     ]

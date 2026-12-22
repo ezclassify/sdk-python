@@ -259,7 +259,7 @@ class TestTheDeadlineCoversTheWholeExchange:
         with connect_context(
             server.url, context_id="ctx", context_version="1.0.0", timeout=BUDGET
         ) as ctx:
-            _assert_timed_out(*_elapsed(lambda: ctx.scheme.validate("SECRET")))
+            _assert_timed_out(*_elapsed(lambda: ctx.scheme.validate("INTERNAL")))
 
     def test_a_recorded_decision_times_out_within_the_budget(self, serve):
         server = serve(describe_then_trickle)
@@ -311,7 +311,7 @@ class TestTheDeadlineCoversTheWholeExchange:
             with ThreadPoolExecutor(3) as pool:
                 outcomes = list(
                     pool.map(
-                        lambda _: _elapsed(lambda: ctx.scheme.validate("SECRET")),
+                        lambda _: _elapsed(lambda: ctx.scheme.validate("INTERNAL")),
                         range(3),
                     )
                 )

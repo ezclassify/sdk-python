@@ -19,28 +19,32 @@ docker run --rm -p 3000:8080 ghcr.io/ezclassify/dev
 from ezclassify_rest_client import connect_context
 
 with connect_context(
-    "http://localhost:3000", context_id="capco-demo", context_version="1.0.0"
+    "http://localhost:3000", context_id="cedar-valley", context_version="1.0.0"
 ) as ctx:
-    reading = ctx.scheme.validate("SECRET//NOFORN").result
-    print(reading.rendered, reading.valid)  # SECRET//NOFORN True
+    reading = ctx.scheme.validate("CONFIDENTIAL//FINANCIAL INFORMATION").result
+    print(reading.rendered, reading.valid)  # CONFIDENTIAL//FINANCIAL INFORMATION True
 
     overall = ctx.scheme.aggregate(
         [
-            "SECRET//REL TO USA, GBR, CAN",
-            "CONFIDENTIAL//REL TO USA, GBR",
-            "UNCLASSIFIED",
+            "INTERNAL//STUDENT TRANSPORTATION SERVICES",
+            "CONFIDENTIAL//FINANCIAL INFORMATION",
+            "PUBLIC",
         ]
     ).result
-    print(overall.rendered)  # SECRET//REL TO USA, GBR
+    print(overall.rendered)  # CONFIDENTIAL//FINANCIAL INFORMATION
 
     decision = ctx.access.check_by_marking(
-        "SECRET//NOFORN", {"clearance": "SECRET", "nationality": "GBR"}
+        "CONFIDENTIAL//FINANCIAL INFORMATION",
+        {
+            "clearance": "CONFIDENTIAL",
+            "recipient_organizations": ["CEDAR_VALLEY_DISTRICT"],
+        },
     ).result
     print("granted:", decision.granted)  # granted: False
 ```
 
-The demo access policy refuses a NOFORN marking to a GBR user. The client sends
-its requests with httpx and needs no Node.js.
+Cedar Valley requires permission to read financial information even when the reader
+has the right clearance. The client sends its requests with httpx and needs no Node.js.
 
 ## Installation
 

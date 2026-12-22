@@ -307,9 +307,12 @@ module ezclassify_rest_client.models
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     guidance: Optional[str] = None
     lines: List[str]
+    marking: Optional[str] = None
+    members_marking: Optional[str] = Field(default=None, alias='membersMarking')
     model_config = ConfigDict(populate_by_name=True)
     name: str
     rules: Optional[List[str]] = None
+    views_marking: Optional[str] = Field(default=None, alias='viewsMarking')
   class ConceptModernization(_WireModel)
     def __init__(self, /, **data: Any) -> None
     concept_display: str = Field(alias='conceptDisplay')
@@ -357,7 +360,9 @@ module ezclassify_rest_client.models
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     guidance: Optional[str] = None
     id: str
+    marking: Optional[str] = None
     members: Optional[List[str]] = None
+    members_marking: Optional[str] = Field(default=None, alias='membersMarking')
     model_config = ConfigDict(populate_by_name=True)
     name: str
     notices: Optional[List[ConceptNotice]] = None
@@ -369,6 +374,7 @@ module ezclassify_rest_client.models
     text_input: Optional[TextInput] = Field(default=None, alias='textInput')
     tier: Optional[str] = None
     views: Dict[str, str]
+    views_marking: Optional[str] = Field(default=None, alias='viewsMarking')
   class ConditionResult(_WireModel)
     def __init__(self, /, **data: Any) -> None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
