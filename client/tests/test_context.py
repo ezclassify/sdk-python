@@ -2639,9 +2639,9 @@ class TestGuide:
                             "rule": _rule("guide", "g1"),
                             "name": "Rule",
                             "outcome": {"rendered": "H"},
-                            "matchedKeywords": ["secret"],
+                            "matchedKeywords": ["budget"],
                             "spans": [
-                                {"label": "secret", "span": {"start": 0, "end": 6}}
+                                {"label": "budget", "span": {"start": 0, "end": 6}}
                             ],
                             "guideId": "g1",
                         }
@@ -2650,7 +2650,7 @@ class TestGuide:
                 headers=_HDR,
             )
         )
-        result = _connect().guide.scan("secret", "g1")
+        result = _connect().guide.scan("budget", "g1")
         assert (
             isinstance(result, ContextGuideScanResult)
             and len(result.result) == 1

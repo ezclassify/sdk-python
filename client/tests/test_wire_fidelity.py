@@ -145,19 +145,19 @@ class TestAssertionWireFields:
     def test_replaced_concept_id_is_parsed(self):
         a = Assertion.from_dict(
             {
-                "conceptId": "TK",
+                "conceptId": "NEW",
                 "categoryId": "c",
                 "confidence": "certain",
                 "source": "parse",
-                "replacedConceptId": "BYE",
+                "replacedConceptId": "OLD",
             }
         )
-        assert a.replaced_concept_id == "BYE"
+        assert a.replaced_concept_id == "OLD"
 
     def test_replaced_concept_id_stays_none_when_absent(self):
         a = Assertion.from_dict(
             {
-                "conceptId": "TK",
+                "conceptId": "NEW",
                 "categoryId": "c",
                 "confidence": "certain",
                 "source": "parse",
@@ -397,13 +397,13 @@ class TestSuggestionWireFields:
                 "selected": False,
                 "order": 2,
                 "gated": True,
-                "requires": [{"conceptId": "REL_TO", "display": "Release to"}],
+                "requires": [{"conceptId": "SHARE_WITH", "display": "Share with"}],
             }
         )
         assert s.order == 2
         assert s.gated is True
-        assert s.requires[0].concept_id == "REL_TO"
-        assert s.requires[0].display == "Release to"
+        assert s.requires[0].concept_id == "SHARE_WITH"
+        assert s.requires[0].display == "Share with"
 
 
 class TestSuggestResultWireFields:
@@ -460,19 +460,19 @@ class TestAccessRuleResultWireFields:
             self._rule_result(
                 modernizedFrom=[
                     {
-                        "conceptId": "TK",
-                        "replacedConceptId": "BYE",
-                        "conceptDisplay": "TK",
-                        "replacedConceptDisplay": "BYE",
+                        "conceptId": "NEW",
+                        "replacedConceptId": "OLD",
+                        "conceptDisplay": "NEW",
+                        "replacedConceptDisplay": "OLD",
                     }
                 ]
             )
         )
         change = r.modernized_from[0]
-        assert (change.concept_id, change.replaced_concept_id) == ("TK", "BYE")
+        assert (change.concept_id, change.replaced_concept_id) == ("NEW", "OLD")
         assert (change.concept_display, change.replaced_concept_display) == (
-            "TK",
-            "BYE",
+            "NEW",
+            "OLD",
         )
 
     def test_modernized_from_stays_none_when_the_rule_was_not_modernized(self):

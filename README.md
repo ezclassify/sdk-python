@@ -31,7 +31,7 @@ Python 3.11+. The SDK ships client-only: use `EzClassifyClient` against a runnin
 ## Quickstart
 
 Start with the free developer runtime. It is one container that serves the
-built-in Contexts, such as `capco-demo` and `cedar-valley`, over real HTTP, with
+built-in Contexts, such as `tlp` and `cedar-valley`, over real HTTP, with
 no license, credentials or account. Your application stays Python.
 
 ```sh
@@ -70,28 +70,33 @@ Context.
 
 ### Validate, roll up, check access
 
-The `capco-demo` Context is a demo subset of CAPCO. This validates a marking, rolls several markings up into one overall marking and checks access:
+Cedar Valley combines the markings on three files into one label for the packet.
+The district reader has the right clearance but lacks permission to see financial information.
 
 ```python
 from ezclassify_rest_client import connect_context
 
 with connect_context(
-    "http://localhost:3000", context_id="capco-demo", context_version="1.0.0"
+    "http://localhost:3000", context_id="cedar-valley", context_version="1.0.0"
 ) as ctx:
-    reading = ctx.scheme.validate("SECRET//NOFORN").result
-    print(reading.rendered, reading.valid)  # SECRET//NOFORN True
+    reading = ctx.scheme.validate("CONFIDENTIAL//FINANCIAL INFORMATION").result
+    print(reading.rendered, reading.valid)  # CONFIDENTIAL//FINANCIAL INFORMATION True
 
     overall = ctx.scheme.aggregate(
         [
-            "SECRET//REL TO USA, GBR, CAN",
-            "CONFIDENTIAL//REL TO USA, GBR",
-            "UNCLASSIFIED",
+            "INTERNAL//STUDENT TRANSPORTATION SERVICES",
+            "CONFIDENTIAL//FINANCIAL INFORMATION",
+            "PUBLIC",
         ]
     ).result
-    print(overall.rendered)  # SECRET//REL TO USA, GBR
+    print(overall.rendered)  # CONFIDENTIAL//FINANCIAL INFORMATION
 
     decision = ctx.access.check_by_marking(
-        "SECRET//NOFORN", {"clearance": "SECRET", "nationality": "GBR"}
+        "CONFIDENTIAL//FINANCIAL INFORMATION",
+        {
+            "clearance": "CONFIDENTIAL",
+            "recipient_organizations": ["CEDAR_VALLEY_DISTRICT"],
+        },
     ).result
     print("granted:", decision.granted)  # granted: False
 ```

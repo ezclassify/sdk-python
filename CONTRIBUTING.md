@@ -21,8 +21,7 @@ commands, the regen and spec-vendoring workflow, and running conformance.
    Use your real name and an address you can be reached at. Every commit in a
    pull request needs the line.
 
-   *Counsel reviews the contribution terms. This engineering guide describes
-   the DCO process and is not legal advice.*
+   See the [shared contribution policy](https://github.com/ezclassify/ezclassify/blob/main/DCO.md).
 2. **Fork the repository.** All contributions come through pull requests from
    forks.
 3. **Open an issue first** for non-trivial changes, so we can agree on the
