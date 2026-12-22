@@ -1,6 +1,8 @@
 """Keep public examples fictional. Run from the repository root with Python 3."""
+
 import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -37,7 +39,9 @@ def first_violation(path, lines):
         if MARK.search(line) or re.search(rb"""["']SECRET["']""", line):
             return number
         if SCHEME.search(line) and not (
-            (prose and not fence) or metadata or notice
+            (prose and not fence)
+            or metadata
+            or notice
             or (path.name == "doc.go" and line.startswith(b"//"))
         ):
             return number
@@ -46,7 +50,12 @@ def first_violation(path, lines):
 
 def main():
     failed = False
-    for raw in subprocess.check_output(["git", "ls-files", "-z"]).split(b"\0"):
+    git = shutil.which("git")
+    if not git:
+        raise SystemExit("Git is required to check tracked examples.")
+    # Only fixed Git arguments are passed. No filenames enter the command.
+    tracked = subprocess.check_output([git, "ls-files", "-z"])  # noqa: S603
+    for raw in tracked.split(b"\0"):
         if not raw:
             continue
         path = Path(os.fsdecode(raw))
@@ -61,7 +70,10 @@ def main():
             first = first_violation(path, source)
         if first:
             # Report the location without copying the example into CI logs.
-            print(f"{str(path)!r}:{first}: use a fictional marking example", file=sys.stderr)
+            print(
+                f"{str(path)!r}:{first}: use a fictional marking example",
+                file=sys.stderr,
+            )
             failed = True
     return int(failed)
 
