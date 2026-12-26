@@ -1066,6 +1066,7 @@ module ezclassify_rest_client.models
     mode: Union[Literal['inline', 'block'], str]
     model_config = ConfigDict(populate_by_name=True)
     output_view: Optional[str] = Field(default=None, alias='outputView')
+    phrases: Optional[List[Dict[str, Any]]] = None
     prefix: Optional[str] = None
     role: Optional[Union[Literal['whole', 'part'], str]] = None
     separator: Optional[str] = None

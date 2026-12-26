@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@cb51315d867973a4e0d3e312e54b3c40771a49f70fe48ec6f7830e8eb9c0fb24. DO NOT EDIT.
+# Code generated from vendored contracts@32a12c2bcbe4b99f6422c3687e09fe472460da5615362f42b2e8039fb95e8d37. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -399,6 +399,11 @@ class Assertion(_ClosedOnConstruction):
     from its whole. When validate, process or explain settles a marking, a fact handed
     in under one of them is set aside and comes back only if the engine derives it
     again, so no label can make a removal silent.
+
+    `replacement` marks a value a rule wrote in place of one the author wrote, with the
+    rule in `sourceRule`. Unlike `infer`, the engine cannot derive it again, because the
+    value that triggered the rule is gone. It is kept as given when a result's facts are
+    handed back.
 
     Every other label is the author's statement and is kept as given: `parse` (read from
     text), `user` (handed in by a caller), `aggregate` (a value a rollup states as its
@@ -854,7 +859,10 @@ class ConceptView(_WireModel):
     tier: Optional[str] = None
     """Tier label: marks this concept as a partial marking."""
     members: Optional[List[str]] = None
-    """For group concepts: the member concept IDs."""
+    """For group concepts: the member concept IDs. A group is expanded to its members only
+    to compare it. A marking is written with the codes its author wrote, so a member
+    stated beside its group is written too.
+    """
     scopes: Optional[List[str]] = None
     """Scope IDs this concept is visible in."""
     deprecated: Optional[StrictBool] = None
@@ -2340,11 +2348,10 @@ class FormatHeaderAssociation(_WireModel):
     """A concept that heads the values of another category, resolved to the list it heads.
 
     A format writes some categories as a named heading followed by the values it
-    introduces. The pairing lives in the authored field tree, which stays server-side,
-    so it is resolved here: which concept is the heading, which category that concept
-    belongs to, and which category's values it heads. A UI that groups values under
-    their heading needs all three; nothing about the grammar that produced them comes
-    with it.
+    introduces. The pairing is the one the scheme declares: the heading is a concept
+    whose `list` names the category. The format supplies only the position. A concept
+    written beside values that are not its list is not a heading and is not published
+    here.
     """
 
     concept: str
@@ -2477,6 +2484,10 @@ class FormatView(_WireModel):
     """
     headers: Optional[List[FormatHeaderAssociation]] = None
     """Headings this format writes, paired with the lists they head."""
+    phrases: Optional[List[Dict[str, Any]]] = None
+    """Phrases the scheme declares a written form for, in any format, that this format
+    writes, each with the text this format writes for it.
+    """
     syntax: Optional[FormatSyntax] = None
     """Encoding. Absent means plain text."""
 
@@ -3620,7 +3631,10 @@ class RenderAssessment(_WireModel):
     the string is a projection of the facts, and a `'full'` render refuses any omission.
     """
     collapsed: List[List[AssertionReference]]
-    """Groups of facts that collapsed into one written equivalent."""
+    """Facts written as one, in lists: a concept with a broader one its text already
+    implies, or a group with the members only its expansion added. A member the author
+    stated is written, so it is not listed here.
+    """
     conflicts: List[RenderFieldConflict]
     """Fields that two assertions both claim."""
     unrepresentable: List[UnrepresentableValue]
@@ -4862,6 +4876,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessDecision': {'r': [('granted', False), ('r
                                    ('headerCategory', False),
                                    ('category', False),
                                    ('position', False)]},
+ 'FormatPhrase': {'r': [('text', False), ('concepts', False)],
+                  'p': {'concepts': {'i': 'AssertionReference'}}},
  'FormatSyntax': {'r': [('type', False)]},
  'FormatView': {'r': [('categoryOrder', False),
                       ('id', False),
@@ -4869,6 +4885,7 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessDecision': {'r': [('granted', False), ('r
                       ('surface', False)],
                 'p': {'categoryTiers': 'CategoryTierMap',
                       'headers': {'i': 'FormatHeaderAssociation'},
+                      'phrases': {'i': 'FormatPhrase'},
                       'syntax': 'FormatSyntax'}},
  'GuideActor': {'r': [('id', False), ('name', False)]},
  'GuideBasis': {'r': [('citation', False), ('rule', False)],
