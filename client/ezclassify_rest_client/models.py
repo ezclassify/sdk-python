@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@858b38b304d4928525174861c99aa72ebc96766200a7f6cd85fd070086e8af52. DO NOT EDIT.
+# Code generated from vendored contracts@9d392c52f7c999a3c86649b7d20ab444b75a5d3024f86c526df561429b5c6773. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -386,10 +386,14 @@ class Assertion(_ClosedOnConstruction):
     An answer made from facts that have it does not stand either:
 
     - A result that says whether it stands says it does not, and its facts have the mark
-      too: a rollup of assertion sets, a translation, and a part read against its
-      whole's facts. The error is `refused-assertion`.
+      too: a rollup of assertion sets and a translation. The error is
+      `refused-assertion`.
     - An operation whose answer cannot say so throws `INVALID_INPUT`: an access check,
       access requirements, rendering and collecting notices.
+
+    A whole whose facts have the mark is no whole to compare with. A part or a rollup
+    read against it keeps its own verdict, and the `whole-unverified` warning says it
+    was not checked against its whole.
 
     Processing, validating, explaining and suggesting judge the facts as a marking of
     their own and ignore the mark, so an editor can show, correct and submit what was
