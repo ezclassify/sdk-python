@@ -201,6 +201,7 @@ module ezclassify_rest_client.models
     confidence: Annotated[Union[Confidence, str], _KnownOnConstruction] = Confidence.certain
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
     model_config = ConfigDict(populate_by_name=True)
+    refused: Optional[StrictBool] = None
     replaced_concept_id: Optional[str] = Field(default=None, alias='replacedConceptId')
     source: str = "parse"
     source_code: Optional[str] = Field(default=None, alias='sourceCode')

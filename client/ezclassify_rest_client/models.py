@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@32a12c2bcbe4b99f6422c3687e09fe472460da5615362f42b2e8039fb95e8d37. DO NOT EDIT.
+# Code generated from vendored contracts@d6c118029073fe17fc531020e262c6921f637a841f781368142c782fa48090f3. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -335,7 +335,10 @@ class AggregateResult(_WireModel):
     exists.
     """
     rendered: str
-    """The combined marking, written in the output format."""
+    """The combined marking, written in the output format. When `valid` is false it shows
+    only what could be combined, and is not a marking to use. The `refused` mark is on
+    `assertions`. This text cannot carry it.
+    """
     valid: StrictBool
     """True when the combined marking stands once settled, as `ValidateResult.valid`
     defines it.
@@ -374,6 +377,15 @@ class Assertion(_ClosedOnConstruction):
     """How the assertion was produced: `certain` when read or handed in as stated,
     `inferred` when an inference rule added it, or `repaired` when the engine added or
     rewrote it while repairing the marking.
+    """
+    refused: Optional[StrictBool] = None
+    """True when this fact comes from a marking that was refused: one that was not valid or
+    was not read completely. Every fact of such a result has it, and no fact of a
+    marking that stands does.
+
+    An access check refuses facts that have it. Every other operation ignores it and
+    judges the facts it is given afresh, so an editor can show, correct and submit what
+    was read.
     """
     replaced_concept_id: Optional[str] = Field(default=None, alias='replacedConceptId')
     """The deprecated concept this assertion was modernized from.
@@ -917,7 +929,8 @@ class ContentEvidenceSpan(_WireModel):
 class ContextAccessCheckRequest(_WireModel):
     """Check access to a marking. Supply text, assertions or both. Additional assertions
     join the facts read from the text. Nonblank text must read as one complete valid
-    marking on its own.
+    marking on its own. An assertion marked `refused` is not accepted: check the marking
+    text instead.
     """
 
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
@@ -2550,6 +2563,8 @@ class GuideCompiledResult(_WireModel):
     """Explanations of the combined result in scheme order."""
     assertions: List[Assertion]
     """Effective compiled assertions, listed in print order as a validate result's are.
+    They cover every surface, so they are marked `refused` when the marking does not
+    stand on any of them, even where `valid` says its own text does.
     """
     rendered: str
     """The marking's own text: the facts its own output writes. For a scheme that declares
