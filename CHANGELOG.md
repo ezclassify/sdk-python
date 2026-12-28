@@ -23,7 +23,7 @@ All three fields are `None` when the server sends no value.
 
 ## [1.0.0]
 
-The first public release. An Apache-licensed HTTP client for a licensed
+The first official release. An Apache-licensed HTTP client for a licensed
 EzClassify REST runtime, published as one PyPI package,
 `ezclassify-rest-client`. It contains wire models and client ergonomics, not the proprietary engine or enterprise content.
 It includes recording a person's decision on a guide finding with `ctx.document.decide`.
