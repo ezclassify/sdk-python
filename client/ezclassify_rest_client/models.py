@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@ba53d97d76a76ade7395e99d5b24c999dc5869ecd0b81a329b94ffb628e513d2. DO NOT EDIT.
+# Code generated from vendored contracts@77aa3a6bfa9cd9fae211b37d1df568afd7f7f9b76b0bff123d2a08f513cd3c33. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -311,7 +311,8 @@ class AggregateExplanation(_WireModel):
     category the step decided, in a `list` that went with the concept heading it, or in
     any category when the step removes the concept. Also the members a group consumes,
     which stay in `assertions` and are not written. `reason` names the same concepts in
-    words. Absent when nothing was left out.
+    words, with the group that consumed them, and says so when a group consumed nothing
+    because the result would read back differently. Absent when nothing was left out.
     """
 
 class AggregateResult(_WireModel):
@@ -620,8 +621,8 @@ class CheckCoverageResult(_WireModel):
     states beyond the picked one are not reported.
 
     In a category where the scheme has an `expand_group` rule, a whole that carries
-    every member a group declares in that category states the group, and the group is
-    not missing from it. This does not apply to a category whose rollup has no
+    every member an expandable group declares in that category states the group, and the
+    group is not missing from it. This does not apply to a category whose rollup has no
     restrictive direction (`first`), where the whole must state what the parts roll up
     to as it is.
 
@@ -894,10 +895,8 @@ class ConceptView(_WireModel):
     tier: Optional[str] = None
     """Tier label: marks this concept as a partial marking."""
     members: Optional[List[str]] = None
-    """For group concepts: the member concept IDs. A group is expanded to its members only
-    to compare it. A marking is written with the codes its author wrote, so a member
-    stated beside its group is written too. A group may consume its members in a rollup,
-    which then writes only the group.
+    """For group concepts: the member concept IDs. The scheme's `expandable` says whether
+    the group stands for them when markings are compared.
     """
     scopes: Optional[List[str]] = None
     """Scope IDs this concept is visible in."""
