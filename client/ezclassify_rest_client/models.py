@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@9d392c52f7c999a3c86649b7d20ab444b75a5d3024f86c526df561429b5c6773. DO NOT EDIT.
+# Code generated from vendored contracts@497ccd62cadcd2fbdfe9c98e81e7110bf81bbbdc190a24279ba6a34d25b445d3. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -306,6 +306,11 @@ class AggregateExplanation(_WireModel):
     """Why these markings produced this outcome."""
     concepts: Optional[List[str]] = None
     """Concept ids in the final result for `categoryId`, when applicable."""
+    left_out: Optional[List[str]] = Field(default=None, alias='leftOut')
+    """Ids of concepts some part holds that a rollup step left out of the result, in this
+    category or in one the same pipeline lists. `reason` names the same concepts in
+    words. Absent when nothing was left out.
+    """
 
 class AggregateResult(_WireModel):
     """The combined whole produced by rolling up several markings. The engine applies
@@ -622,6 +627,9 @@ class CheckCoverageResult(_WireModel):
     value ranked at or above a needed value also covers it.
 
     With no non-empty parts, a valid whole is covered and both lists are empty.
+
+    The parts are rolled up by the same steps `aggregate` runs. Coverage compares a
+    whole with that rollup; it does not check the scheme's steps themselves.
 
     `rendered` is the aggregate of the parts rendered in the requested format; the UI
     can display it directly as the computed rollup without a separate aggregate()

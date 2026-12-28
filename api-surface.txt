@@ -171,6 +171,7 @@ module ezclassify_rest_client.models
     category_id: str = Field(alias='categoryId')
     concepts: Optional[List[str]] = None
     @classmethod def from_dict(cls: type[Self], value: Dict[str, Any]) -> Self
+    left_out: Optional[List[str]] = Field(default=None, alias='leftOut')
     model_config = ConfigDict(populate_by_name=True)
     reason: str
   class AggregateResult(_WireModel)
