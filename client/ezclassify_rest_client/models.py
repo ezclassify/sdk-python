@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@bac4f479884a7594898dc9141c535ebb3e9d51198a44eef6e830acf8f0e1e95e. DO NOT EDIT.
+# Code generated from vendored contracts@ba53d97d76a76ade7395e99d5b24c999dc5869ecd0b81a329b94ffb628e513d2. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -309,7 +309,8 @@ class AggregateExplanation(_WireModel):
     left_out: Optional[List[str]] = Field(default=None, alias='leftOut')
     """Ids of concepts some part holds that a rollup step left out of the result: in a
     category the step decided, in a `list` that went with the concept heading it, or in
-    any category when the step removes the concept. `reason` names the same concepts in
+    any category when the step removes the concept. Also the members a group consumes,
+    which stay in `assertions` and are not written. `reason` names the same concepts in
     words. Absent when nothing was left out.
     """
 
@@ -895,7 +896,8 @@ class ConceptView(_WireModel):
     members: Optional[List[str]] = None
     """For group concepts: the member concept IDs. A group is expanded to its members only
     to compare it. A marking is written with the codes its author wrote, so a member
-    stated beside its group is written too.
+    stated beside its group is written too. A group may consume its members in a rollup,
+    which then writes only the group.
     """
     scopes: Optional[List[str]] = None
     """Scope IDs this concept is visible in."""
