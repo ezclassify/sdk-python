@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@497ccd62cadcd2fbdfe9c98e81e7110bf81bbbdc190a24279ba6a34d25b445d3. DO NOT EDIT.
+# Code generated from vendored contracts@bac4f479884a7594898dc9141c535ebb3e9d51198a44eef6e830acf8f0e1e95e. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -307,8 +307,9 @@ class AggregateExplanation(_WireModel):
     concepts: Optional[List[str]] = None
     """Concept ids in the final result for `categoryId`, when applicable."""
     left_out: Optional[List[str]] = Field(default=None, alias='leftOut')
-    """Ids of concepts some part holds that a rollup step left out of the result, in this
-    category or in one the same pipeline lists. `reason` names the same concepts in
+    """Ids of concepts some part holds that a rollup step left out of the result: in a
+    category the step decided, in a `list` that went with the concept heading it, or in
+    any category when the step removes the concept. `reason` names the same concepts in
     words. Absent when nothing was left out.
     """
 
