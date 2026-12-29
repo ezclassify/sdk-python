@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@cb51315d867973a4e0d3e312e54b3c40771a49f70fe48ec6f7830e8eb9c0fb24. DO NOT EDIT.
+# Code generated from vendored contracts@77aa3a6bfa9cd9fae211b37d1df568afd7f7f9b76b0bff123d2a08f513cd3c33. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
@@ -306,6 +306,14 @@ class AggregateExplanation(_WireModel):
     """Why these markings produced this outcome."""
     concepts: Optional[List[str]] = None
     """Concept ids in the final result for `categoryId`, when applicable."""
+    left_out: Optional[List[str]] = Field(default=None, alias='leftOut')
+    """Ids of concepts some part holds that a rollup step left out of the result: in a
+    category the step decided, in a `list` that went with the concept heading it, or in
+    any category when the step removes the concept. Also the members a group consumes,
+    which stay in `assertions` and are not written. `reason` names the same concepts in
+    words, with the group that consumed them, and says so when a group consumed nothing
+    because the result would read back differently. Absent when nothing was left out.
+    """
 
 class AggregateResult(_WireModel):
     """The combined whole produced by rolling up several markings. The engine applies
@@ -335,7 +343,10 @@ class AggregateResult(_WireModel):
     exists.
     """
     rendered: str
-    """The combined marking, written in the output format."""
+    """The combined marking, written in the output format. When `valid` is false it shows
+    only what could be combined, and is not a marking to use. The `refused` mark is on
+    `assertions`. This text cannot carry it.
+    """
     valid: StrictBool
     """True when the combined marking stands once settled, as `ValidateResult.valid`
     defines it.
@@ -375,6 +386,27 @@ class Assertion(_ClosedOnConstruction):
     `inferred` when an inference rule added it, or `repaired` when the engine added or
     rewrote it while repairing the marking.
     """
+    refused: Optional[StrictBool] = None
+    """True when this fact comes from a marking that was refused: one that was not valid or
+    was not read completely. Every fact of such a result has it, and no fact of a
+    marking that stands does.
+
+    An answer made from facts that have it does not stand either:
+
+    - A result that says whether it stands says it does not, and its facts have the mark
+      too: a rollup of assertion sets and a translation. The error is
+      `refused-assertion`.
+    - An operation whose answer cannot say so throws `INVALID_INPUT`: an access check,
+      access requirements, rendering and collecting notices.
+
+    A whole whose facts have the mark is no whole to compare with. A part or a rollup
+    read against it keeps its own verdict, and the `whole-unverified` warning says it
+    was not checked against its whole.
+
+    Processing, validating, explaining and suggesting judge the facts as a marking of
+    their own and ignore the mark, so an editor can show, correct and submit what was
+    read.
+    """
     replaced_concept_id: Optional[str] = Field(default=None, alias='replacedConceptId')
     """The deprecated concept this assertion was modernized from.
 
@@ -399,6 +431,11 @@ class Assertion(_ClosedOnConstruction):
     from its whole. When validate, process or explain settles a marking, a fact handed
     in under one of them is set aside and comes back only if the engine derives it
     again, so no label can make a removal silent.
+
+    `replacement` marks a value a rule wrote in place of one the author wrote, with the
+    rule in `sourceRule`. Unlike `infer`, the engine cannot derive it again, because the
+    value that triggered the rule is gone. It is kept as given when a result's facts are
+    handed back.
 
     Every other label is the author's statement and is kept as given: `parse` (read from
     text), `user` (handed in by a caller), `aggregate` (a value a rollup states as its
@@ -584,8 +621,8 @@ class CheckCoverageResult(_WireModel):
     states beyond the picked one are not reported.
 
     In a category where the scheme has an `expand_group` rule, a whole that carries
-    every member a group declares in that category states the group, and the group is
-    not missing from it. This does not apply to a category whose rollup has no
+    every member an expandable group declares in that category states the group, and the
+    group is not missing from it. This does not apply to a category whose rollup has no
     restrictive direction (`first`), where the whole must state what the parts roll up
     to as it is.
 
@@ -593,6 +630,9 @@ class CheckCoverageResult(_WireModel):
     value ranked at or above a needed value also covers it.
 
     With no non-empty parts, a valid whole is covered and both lists are empty.
+
+    The parts are rolled up by the same steps `aggregate` runs. Coverage compares a
+    whole with that rollup; it does not check the scheme's steps themselves.
 
     `rendered` is the aggregate of the parts rendered in the requested format; the UI
     can display it directly as the computed rollup without a separate aggregate()
@@ -610,7 +650,8 @@ class CheckCoverageResult(_WireModel):
     """Concepts the parts need that the whole does not carry, judged per category as
     described on this type. In a `pipeline` category whose findings are not narrowed,
     this can include a value the pipeline itself adds when it rolls the whole up with
-    the parts. Empty when the whole lacks nothing.
+    the parts. Empty when the whole lacks nothing. They are marked `refused` when the
+    marking the parts come to does not stand.
     """
     missing_labels: List[str] = Field(alias='missingLabels')
     """Display labels for the concepts in `missing`, for showing to a person. A label
@@ -854,7 +895,9 @@ class ConceptView(_WireModel):
     tier: Optional[str] = None
     """Tier label: marks this concept as a partial marking."""
     members: Optional[List[str]] = None
-    """For group concepts: the member concept IDs."""
+    """For group concepts: the member concept IDs. The scheme's `expandable` says whether
+    the group stands for them when markings are compared.
+    """
     scopes: Optional[List[str]] = None
     """Scope IDs this concept is visible in."""
     deprecated: Optional[StrictBool] = None
@@ -909,7 +952,8 @@ class ContentEvidenceSpan(_WireModel):
 class ContextAccessCheckRequest(_WireModel):
     """Check access to a marking. Supply text, assertions or both. Additional assertions
     join the facts read from the text. Nonblank text must read as one complete valid
-    marking on its own.
+    marking on its own. An assertion marked `refused` is not accepted: check the marking
+    text instead.
     """
 
     model_config = ConfigDict(populate_by_name=True, extra="forbid")
@@ -1933,13 +1977,18 @@ class DiffResult(_WireModel):
     """
 
     added: List[Assertion]
-    """Assertions in the second marking and not the first."""
+    """Assertions in the second marking and not the first. They are marked `refused` when
+    the second marking does not stand.
+    """
     common: List[Assertion]
     """Assertions in both markings, as the first marking holds them. Concept and category
-    decide sameness; confidence, source and value are not compared.
+    decide sameness; confidence, source and value are not compared. They are marked
+    `refused` when either marking does not stand.
     """
     removed: List[Assertion]
-    """Assertions in the first marking and not the second."""
+    """Assertions in the first marking and not the second. They are marked `refused` when
+    the first marking does not stand.
+    """
 
 class DisplayedAssertion(_WireModel):
     """One settled assertion and the text that represents it to a reader."""
@@ -2340,11 +2389,10 @@ class FormatHeaderAssociation(_WireModel):
     """A concept that heads the values of another category, resolved to the list it heads.
 
     A format writes some categories as a named heading followed by the values it
-    introduces. The pairing lives in the authored field tree, which stays server-side,
-    so it is resolved here: which concept is the heading, which category that concept
-    belongs to, and which category's values it heads. A UI that groups values under
-    their heading needs all three; nothing about the grammar that produced them comes
-    with it.
+    introduces. The pairing is the one the scheme declares: the heading is a concept
+    whose `list` names the category. The format supplies only the position. A concept
+    written beside values that are not its list is not a heading and is not published
+    here.
     """
 
     concept: str
@@ -2477,6 +2525,10 @@ class FormatView(_WireModel):
     """
     headers: Optional[List[FormatHeaderAssociation]] = None
     """Headings this format writes, paired with the lists they head."""
+    phrases: Optional[List[Dict[str, Any]]] = None
+    """Phrases the scheme declares a written form for, in any format, that this format
+    writes, each with the text this format writes for it.
+    """
     syntax: Optional[FormatSyntax] = None
     """Encoding. Absent means plain text."""
 
@@ -2539,6 +2591,8 @@ class GuideCompiledResult(_WireModel):
     """Explanations of the combined result in scheme order."""
     assertions: List[Assertion]
     """Effective compiled assertions, listed in print order as a validate result's are.
+    They cover every surface, so they are marked `refused` when the marking does not
+    stand on any of them, even where `valid` says its own text does.
     """
     rendered: str
     """The marking's own text: the facts its own output writes. For a scheme that declares
@@ -3620,7 +3674,10 @@ class RenderAssessment(_WireModel):
     the string is a projection of the facts, and a `'full'` render refuses any omission.
     """
     collapsed: List[List[AssertionReference]]
-    """Groups of facts that collapsed into one written equivalent."""
+    """Facts written as one, in lists: a concept with a broader one its text already
+    implies, or a group with the members only its expansion added. A member the author
+    stated is written, so it is not listed here.
+    """
     conflicts: List[RenderFieldConflict]
     """Fields that two assertions both claim."""
     unrepresentable: List[UnrepresentableValue]
@@ -4319,7 +4376,7 @@ class ValidationError(_WireModel):
     """Classifies the error. A rule failure has kind `rule`. A missing category or an unmet
     group has kind `required-category`. Both carry the authored id in `ruleId`. Other
     kinds include `single-category`, `part-coverage`, `part-excess`, `invalid-part`,
-    `exceeds-whole`, `stand-in-requires-whole`, `unmatched-token`,
+    `exceeds-whole`, `stand-in-requires-whole`, `unmatched-token`, `refused-assertion`,
     `missing-assertion-value` and `invalid-assertion-value`. The set is open. Display
     `message` for an unfamiliar kind.
     """
@@ -4862,6 +4919,8 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessDecision': {'r': [('granted', False), ('r
                                    ('headerCategory', False),
                                    ('category', False),
                                    ('position', False)]},
+ 'FormatPhrase': {'r': [('text', False), ('concepts', False)],
+                  'p': {'concepts': {'i': 'AssertionReference'}}},
  'FormatSyntax': {'r': [('type', False)]},
  'FormatView': {'r': [('categoryOrder', False),
                       ('id', False),
@@ -4869,6 +4928,7 @@ _WIRE_SHAPES: Dict[str, Any] = {'AccessDecision': {'r': [('granted', False), ('r
                       ('surface', False)],
                 'p': {'categoryTiers': 'CategoryTierMap',
                       'headers': {'i': 'FormatHeaderAssociation'},
+                      'phrases': {'i': 'FormatPhrase'},
                       'syntax': 'FormatSyntax'}},
  'GuideActor': {'r': [('id', False), ('name', False)]},
  'GuideBasis': {'r': [('citation', False), ('rule', False)],
