@@ -30,7 +30,6 @@ updates:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
       - dependency-name: "ezclassify-rest-*"
-    labels: [dependencies]
     allow:
       - dependency-name: "*"
         update-types:
@@ -43,7 +42,6 @@ updates:
     multi-ecosystem-group: routine
     cooldown:
       default-days: 7
-    labels: [dependencies, ci]
     ignore:
       - dependency-name: '*'
         update-types: ['version-update:semver-major']
