@@ -1,4 +1,4 @@
-# Code generated from vendored contracts@77aa3a6bfa9cd9fae211b37d1df568afd7f7f9b76b0bff123d2a08f513cd3c33. DO NOT EDIT.
+# Code generated from vendored contracts@9c0112604b3e59105fe586059220a5b8200ace6c45ccdda4350ca6427e1d21ac. DO NOT EDIT.
 """Pydantic models generated from EzClassify's vendored OpenAPI and JSON Schemas."""
 
 from __future__ import annotations
