@@ -35,7 +35,7 @@ built-in Contexts, such as `tlp` and `cedar-valley`, over real HTTP, with
 no license, credentials or account. Your application stays Python.
 
 ```sh
-docker run --rm -p 3000:8080 ghcr.io/ezclassify/dev
+docker run --rm -p 127.0.0.1:3000:8080 ghcr.io/ezclassify/dev:1.0.0-rc.0
 ```
 
 Then connect the normal client to it:
